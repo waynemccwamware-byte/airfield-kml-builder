@@ -386,7 +386,7 @@
     .step{ padding:8px 10px; }
     .step > .step-num{ left:10px; top:8px; }
   }
-  @media screen{
+  @media screen and (max-width:600px){   /* phones only: collapsed cards hide their number there (v0.97 rule) */
     .row3 > .step.collapsed .step-body > .sec-head{ padding-left:0; padding-top:0; min-height:0; }
   }
   /* ==== end §3d ==== */
@@ -558,7 +558,7 @@
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
     <div class="hdr-right">
       <div class="ggp-lang-switch" role="group" aria-label="Language / Idioma"><button type="button" data-ggp-lang="en" lang="en">English</button><button type="button" data-ggp-lang="es" lang="es">Español</button></div>
-      <span class="ver mono">v1.07</span>
+      <span class="ver mono">v1.08</span>
     </div>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>

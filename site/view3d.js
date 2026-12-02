@@ -1,111 +1,178 @@
-/* Mexican Airstrips for your EFB and Sim — v0.72: 3-D view (v0.77: pattern drawn without AFAC elevation, TPA from the terrain model) (Wayne, 19-Nov-2026, from the approved SQA mockup).
-   Loaded only when "3-D view" is tapped. Terrain ±20 NM around the runway midpoint from Terrain Tiles on AWS (z12,
-   through netlify/functions/terrain.js, the same tiles the visual approaches' terrain check uses), Esri World Imagery
-   draped on it, the runway, the traffic pattern at TPA and the visual approaches (3° paths in the air with a curtain
-   to the ground, fixes labeled as on the 2-D map). three.js r128 + OrbitControls from jsDelivr (pinned).
-   Every view turns around the runway midpoint (no panning). Advisory only: a picture, not for navigation.
-   window.View3D.open(box, data) / close(). data = { a, b, labA, labB, pattern: { legs:[[p,q]...], tpaM } | null,
-   visuals: [{ id, thr, crs, back, thrFt, len, marks:[{d, alt}], pen, state }] | null }  (points are [lat, lon]) */
+/* Mexican Airstrips for your EFB and Sim — 3-D view.
+   v0.72 (19-Nov-2026, from the approved SQA mockup); v0.77 pattern without AFAC elevation; v0.82 north-up start.
+   v1.12 (02-Dec-2026, from the approved SBY mockup, Wayne: "the ramp view is awesome"):
+   - three nested rings instead of one: the base ±20 NM (Esri z12 imagery, terrain z12), a middle ring ±3.9 km (Esri z15,
+     terrain z13) and an inner ring ±580 m (Esri at the airfield's own depth, up to z18 ≈ 0.6 m/pixel; terrain z14). The
+     base shows first; the two inner rings load after it and cut their own hole in the ring outside them. Their outer cells
+     blend to the parent's heights so the rings meet without a step. Tiles are cached for the page, so reopening is quick.
+   - sun shading (Lambert, low sun from the south-west) and object shadows near the ramp.
+   - runways draped on the terrain in the 2-D map's surface colors with edge lines and a dashed centerline (was a black quad);
+     OpenStreetMap ramp/taxiways draped; OSM hangar outlines raised to an assumed 5 m.
+   - X-Plane tab (data.xp): the added ramp, tie-downs, windsock and every placed object as a simple shape at its catalog
+     footprint and heading; heights and roof lines measured from the models in Wayne's X-Plane 12 install (02-Dec-2026).
+     A "Ramp" view turns around the ramp. Pattern and visual approaches stay on the ForeFlight tab (as on the 2-D map, v0.84).
+   - open() on the same runway only redraws the overlays (tab switch, objects added or turned), keeping the camera.
+   Terrain: Terrain Tiles on AWS via netlify/functions/terrain.js. Imagery: Esri World Imagery. three.js r128 + OrbitControls.
+   Advisory only: a picture, not for navigation.
+   window.View3D.open(box, data) / close(). data = { a, b, labA, labB, widthM, rwys:[{poly, color}], aprons:[pts],
+   taxi:[{pts, closed}], hangars:[pts], satZ, pattern, visuals, xp: null | { spot, ramp, objs:[{id, lat, lon, hdg, box}],
+   ties:[{lat, lon, hdg}], sock } }  (points are [lat, lon]) */
 (function(){
-  const NM = 1852, FT = 3.28084, R = 6371008.8, HALF_NM = 20, Z = 12, N = 321;
+  const NM = 1852, FT = 3.28084, R = 6371008.8;
   const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
   const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';
   const ORBIT_URL = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js';
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
   const fmt = n => Math.round(n).toLocaleString('en-US'), r10 = n => Math.round(n / 10) * 10;
+  // rings: half-width (m), mesh points per side, terrain zoom, imagery zoom (null = the airfield's own depth, max 18), lift (m)
+  const RINGS = [{ half: 20 * NM, N: 321, tz: 12, iz: 12, lift: 0 }, { half: 3900, N: 261, tz: 13, iz: 15, lift: 0.6 }, { half: 580, N: 233, tz: 14, iz: null, lift: 1.2 }];
   let S = null;   // the live scene
 
   const loadScript = src => new Promise((ok, bad) => { if ([...document.scripts].some(s => s.src === src)) return ok();
     const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('could not load ' + src)); document.head.appendChild(s); });
   async function libs(){ if (!window.THREE) await loadScript(THREE_URL); if (!THREE.OrbitControls) await loadScript(ORBIT_URL); }
-
   const merc = (lat, lon, z) => { const n = 2 ** z, s = Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))); return [(lon + 180) / 360 * n, (1 - s / Math.PI) / 2 * n]; };
 
-  async function terrainTile(x, y){
-    const res = await fetch(`/.netlify/functions/terrain?z=${Z}&x=${x}&y=${y}`);
-    if (!res.ok) throw new Error('terrain ' + res.status);
-    const bmp = await createImageBitmap(await res.blob());
-    const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
-    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0);
-    const d = cx.getImageData(0, 0, bmp.width, bmp.height).data, a = new Float32Array(bmp.width * bmp.height);
-    for (let i = 0; i < a.length; i++) a[i] = d[i*4] * 256 + d[i*4+1] + d[i*4+2] / 256 - 32768;
-    return { w: bmp.width, h: bmp.height, a };
+  // tile caches for the page (a promise per tile)
+  const TT = new Map(), IT = new Map();
+  function terrainTile(z, x, y){
+    const k = z + '/' + x + '/' + y; if (TT.has(k)) return TT.get(k);
+    const p = (async () => {
+      const res = await fetch(`/.netlify/functions/terrain?z=${z}&x=${x}&y=${y}`);
+      if (!res.ok) throw new Error('terrain ' + res.status);
+      const bmp = await createImageBitmap(await res.blob());
+      const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
+      const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0);
+      const d = cx.getImageData(0, 0, bmp.width, bmp.height).data, a = new Float32Array(bmp.width * bmp.height);
+      for (let i = 0; i < a.length; i++) a[i] = Math.max(0, d[i*4] * 256 + d[i*4+1] + d[i*4+2] / 256 - 32768);   // sea floor drawn at sea level
+      return { w: bmp.width, h: bmp.height, a };
+    })();
+    p.catch(() => TT.delete(k)); TT.set(k, p); return p;
   }
-  const imageTile = (x, y) => new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous';
-    im.onload = () => ok(im); im.onerror = () => ok(null);
-    im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${Z}/${y}/${x}`; });
+  function imageTile(z, x, y){
+    const k = z + '/' + x + '/' + y; if (IT.has(k)) return IT.get(k);
+    const p = new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => { IT.delete(k); ok(null); }; im.src = `${ESRI}${z}/${y}/${x}`; });
+    IT.set(k, p); return p;
+  }
   async function pool(items, n, fn, onEach){ const out = new Array(items.length); let i = 0, done = 0;
-    await Promise.all(Array.from({ length: n }, async () => { while (i < items.length){ const k = i++; out[k] = await fn(items[k]); onEach && onEach(++done, items.length); } }));
+    await Promise.all(Array.from({ length: n }, async () => { while (i < items.length){ const k = i++; try { out[k] = await fn(items[k]); } catch (e){ out[k] = null; } onEach && onEach(++done, items.length); } }));
     return out; }
+  const tilesFor = (C, half, z) => { const dLat = deg(half / R), dLon = dLat / Math.cos(rad(C[0]));
+    const [x0, y0] = merc(C[0] + dLat, C[1] - dLon, z), [x1, y1] = merc(C[0] - dLat, C[1] + dLon, z);
+    const r = { tx0: Math.floor(x0), ty0: Math.floor(y0), tx1: Math.floor(x1), ty1: Math.floor(y1), list: [] };
+    for (let y = r.ty0; y <= r.ty1; y++) for (let x = r.tx0; x <= r.tx1; x++) r.list.push([x, y]); return r; };
+
+  // one ring's terrain (elevation function) and imagery mosaic
+  async function loadRing(C, ring, onProg){
+    const T = tilesFor(C, ring.half, ring.tz), I = tilesFor(C, ring.half, ring.iz), n = T.list.length + I.list.length;
+    let done = 0; const tick = () => onProg && onProg(++done, n);
+    const [tt, ims] = await Promise.all([pool(T.list, 6, ([x, y]) => terrainTile(ring.tz, x, y), tick), pool(I.list, 8, ([x, y]) => imageTile(ring.iz, x, y), tick)]);
+    if (tt.some(t => !t)) throw new Error('terrain');
+    const TM = {}; T.list.forEach(([x, y], i) => TM[x + '/' + y] = tt[i]);
+    const elevM = (lat, lon) => { const [fx, fy] = merc(lat, lon, ring.tz), tx = Math.floor(fx), ty = Math.floor(fy), t = TM[tx + '/' + ty]; if (!t) return 0;
+      const px = (fx - tx) * t.w - .5, py = (fy - ty) * t.h - .5, i = Math.max(0, Math.min(t.w - 2, Math.floor(px))), j = Math.max(0, Math.min(t.h - 2, Math.floor(py)));
+      const u = Math.max(0, Math.min(1, px - i)), v = Math.max(0, Math.min(1, py - j)), g = (a, b) => t.a[b * t.w + a];
+      return g(i,j)*(1-u)*(1-v) + g(i+1,j)*u*(1-v) + g(i,j+1)*(1-u)*v + g(i+1,j+1)*u*v; };
+    const W = (I.tx1 - I.tx0 + 1) * 256, H = (I.ty1 - I.ty0 + 1) * 256, cv = document.createElement('canvas');
+    const K = Math.min(1, 4096 / Math.max(W, H)); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#6b6252'; cx.fillRect(0, 0, cv.width, cv.height);
+    I.list.forEach(([x, y], i) => { if (ims[i]) cx.drawImage(ims[i], (x - I.tx0) * 256 * K, (y - I.ty0) * 256 * K, 256 * K + 1, 256 * K + 1); });
+    return { elevM, cv, I };
+  }
 
   // v1.06: Spanish when the page is in Spanish
   const ES = !!(window.ggpLang && window.ggpLang.es), tx = (en, es) => ES ? es : en;
+  const rwyKey = d => [d.a, d.b].map(p => p[0].toFixed(6) + ',' + p[1].toFixed(6)).join('|');
+
   async function open(box, data){
+    if (S && S.alive && S.box === box && S.key === rwyKey(data) && S.update){ S.update(data); return; }
     close();
     box.innerHTML = `<div class="v3-load">${tx('Loading 3-D…', 'Cargando 3-D…')}</div><div class="v3-cau" hidden>${tx('<b>Advisory only</b> · for situational awareness · not for navigation', '<b>Solo orientativa</b> · para conciencia situacional · no apta para navegación')}</div>
       <div class="v3-ctl"><div class="v3-grp" role="group" aria-label="${tx('3-D view', 'Vista 3-D')}"></div><div class="v3-grp" role="group" aria-label="${tx('Relief', 'Relieve')}"><button data-ex="1" aria-pressed="true">1×</button><button data-ex="1.5" aria-pressed="false">1.5×</button><button data-ex="2" aria-pressed="false">2×</button></div></div>
       <div class="v3-hud"></div>
       <div class="v3-north" title="${tx('True north', 'Norte verdadero')}" aria-label="${tx('North arrow', 'Flecha del norte')}"><svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="18" fill="rgba(16,20,26,.72)" stroke="#3a4454"/><path d="M20 9 L25 24 L20 21.5 L15 24 Z" fill="#ff5a4a"/><text x="20" y="35" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-weight="700" font-size="9" fill="#fff">N</text></svg></div>`;
     const status = t => { const el = box.querySelector('.v3-load'); if (el){ el.hidden = !t; el.textContent = t || ''; } };
-    const my = S = { box, alive: true };
+    const my = S = { box, alive: true, key: rwyKey(data) };
     try {
-      status('Loading 3-D library…'); await libs();
-      const C = [(data.a[0] + data.b[0]) / 2, (data.a[1] + data.b[1]) / 2], half = HALF_NM * NM;
-      const dLat = deg(half / R), dLon = dLat / Math.cos(rad(C[0]));
-      const lat0 = C[0] + dLat, lat1 = C[0] - dLat, lon0 = C[1] - dLon, lon1 = C[1] + dLon;
-      const [x0, y0] = merc(lat0, lon0, Z), [x1, y1] = merc(lat1, lon1, Z);
-      const tx0 = Math.floor(x0), tx1 = Math.floor(x1), ty0 = Math.floor(y0), ty1 = Math.floor(y1);
-      const list = []; for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) list.push([x, y]);
-      status(ES ? `Cargando terreno… 0 de ${list.length}` : `Loading terrain… 0 of ${list.length}`);
-      const tt = await pool(list, 6, ([x, y]) => terrainTile(x, y), (d, n) => my.alive && status(ES ? `Cargando terreno… ${d} de ${n}` : `Loading terrain… ${d} of ${n}`));
+      status(tx('Loading 3-D library…', 'Cargando la biblioteca 3-D…')); await libs();
+      const C = [(data.a[0] + data.b[0]) / 2, (data.a[1] + data.b[1]) / 2];
+      const base = await loadRing(C, RINGS[0], (d, n) => my.alive && status(ES ? `Cargando terreno e imágenes… ${d} de ${n}` : `Loading terrain and imagery… ${d} of ${n}`));
       if (!my.alive) return;
-      const T = {}; list.forEach(([x, y], i) => T[x + '/' + y] = tt[i]);
-      const elevM = (lat, lon) => { const [fx, fy] = merc(lat, lon, Z), tx = Math.floor(fx), ty = Math.floor(fy), t = T[tx + '/' + ty]; if (!t) return 0;
-        const px = (fx - tx) * t.w - .5, py = (fy - ty) * t.h - .5, i = Math.max(0, Math.min(t.w - 2, Math.floor(px))), j = Math.max(0, Math.min(t.h - 2, Math.floor(py)));
-        const u = Math.max(0, Math.min(1, px - i)), v = Math.max(0, Math.min(1, py - j)), g = (a, b) => t.a[b * t.w + a];
-        return g(i,j)*(1-u)*(1-v) + g(i+1,j)*u*(1-v) + g(i,j+1)*(1-u)*v + g(i+1,j+1)*u*v; };
-      status(ES ? `Cargando imágenes… 0 de ${list.length}` : `Loading imagery… 0 of ${list.length}`);
-      const ims = await pool(list, 8, ([x, y]) => imageTile(x, y), (d, n) => my.alive && status(ES ? `Cargando imágenes… ${d} de ${n}` : `Loading imagery… ${d} of ${n}`));
-      if (!my.alive) return;
-      const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256, cv = document.createElement('canvas');
-      const K = Math.min(1, 4096 / Math.max(W, H)); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
-      const cx = cv.getContext('2d'); cx.fillStyle = '#6b6252'; cx.fillRect(0, 0, cv.width, cv.height);
-      list.forEach(([x, y], i) => { if (ims[i]) cx.drawImage(ims[i], (x - tx0) * 256 * K, (y - ty0) * 256 * K, 256 * K + 1, 256 * K + 1); });
       status(tx('Building the terrain…', 'Armando el terreno…'));
-      build(my, data, { C, half, dLat, dLon, elevM, cv, tx0, ty0, tx1, ty1 });
+      build(my, data, C, base);
       status('');
     } catch(err){
       if (my.alive) status(tx('3-D view unavailable: ', 'Vista 3-D no disponible: ') + (err && err.message || err) + tx('. Back to 2-D and try again.', '. Vuelve a 2-D e intenta de nuevo.'));
     }
   }
 
-  function build(my, data, G){
-    const { box } = my, { C, half, elevM, cv, tx0, ty0, tx1, ty1 } = G;
-    const toXZ = p => [rad(p[1] - C[1]) * R * Math.cos(rad(C[0])), -rad(p[0] - C[0]) * R];
-    const toLL = (x, z) => [C[0] - deg(z / R), C[1] + deg(x / (R * Math.cos(rad(C[0]))))];
-    // height grid
-    const Hm = new Float32Array(N * N);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const x = -half + 2 * half * i / (N - 1), z = -half + 2 * half * j / (N - 1), ll = toLL(x, z); Hm[j * N + i] = elevM(ll[0], ll[1]); }
-    const hAt = (x, z) => { const fi = (x + half) / (2 * half) * (N - 1), fj = (z + half) / (2 * half) * (N - 1);
-      const i = Math.max(0, Math.min(N - 2, Math.floor(fi))), j = Math.max(0, Math.min(N - 2, Math.floor(fj))), u = fi - i, v = fj - j, g = (a, b) => Hm[b * N + a];
-      return g(i,j)*(1-u)*(1-v) + g(i+1,j)*u*(1-v) + g(i,j+1)*(1-u)*v + g(i+1,j+1)*u*v; };
+  function build(my, data0, C, base){
+    const { box } = my; let data = data0;
+    const cosC = Math.cos(rad(C[0]));
+    const toXZ = p => [rad(p[1] - C[1]) * R * cosC, -rad(p[0] - C[0]) * R];
+    const toLL = (x, z) => [C[0] - deg(z / R), C[1] + deg(x / (R * cosC))];
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     box.prepend(renderer.domElement);
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x7da3c9); scene.fog = new THREE.Fog(0x9db8d4, 45000, 110000);
-    const camera = new THREE.PerspectiveCamera(50, 1, 30, 300000);
+    const camera = new THREE.PerspectiveCamera(50, 1, 1, 300000);
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true; controls.enablePan = false; controls.maxPolarAngle = Math.PI * 0.48; controls.minDistance = 500; controls.maxDistance = 70000;
+    controls.enableDamping = true; controls.enablePan = false; controls.maxPolarAngle = Math.PI * 0.48; controls.minDistance = 40; controls.maxDistance = 70000;
+    const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-    const geo = new THREE.PlaneGeometry(2 * half, 2 * half, N - 1, N - 1); geo.rotateX(-Math.PI / 2);
-    // texture coordinates from each vertex's Web Mercator position in the imagery mosaic
-    const uv = geo.attributes.uv, pos = geo.attributes.position, spanX = tx1 - tx0 + 1, spanY = ty1 - ty0 + 1;
-    for (let k = 0; k < pos.count; k++){ const ll = toLL(pos.getX(k), pos.getZ(k)), [mx, my2] = merc(ll[0], ll[1], Z); uv.setXY(k, (mx - tx0) / spanX, 1 - (my2 - ty0) / spanY); }
-    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex })));
-    let EX = 1, over = null;
-    const setRelief = () => { for (let k = 0; k < pos.count; k++) pos.setY(k, Hm[k] * EX); pos.needsUpdate = true; geo.computeBoundingSphere(); };
+    // light: sky + a low sun from the south-west; its shadows only around the ramp / airstrip middle
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5a45, 0.62));
+    const sun = new THREE.DirectionalLight(0xfff4e0, 0.62); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
+    Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 10, far: 2000 });
+    scene.add(sun, sun.target);
+
+    // ---------- terrain rings ----------
+    let EX = 1;
+    const rings = [];   // { half, N, cell, H, mesh, lift }
+    const ringH = (r, x, z) => { const N = r.N, fi = (x + r.half) / (2 * r.half) * (N - 1), fj = (z + r.half) / (2 * r.half) * (N - 1);
+      if (fi < 0 || fj < 0 || fi > N - 1 || fj > N - 1) return null;
+      const i = Math.min(N - 2, Math.floor(fi)), j = Math.min(N - 2, Math.floor(fj)), u = fi - i, v = fj - j, H = r.H;
+      return H[j*N+i]*(1-u)*(1-v) + H[j*N+i+1]*u*(1-v) + H[(j+1)*N+i]*(1-u)*v + H[(j+1)*N+i+1]*u*v; };
+    const hAt = (x, z) => { for (let k = rings.length - 1; k >= 0; k--){ const v = ringH(rings[k], x, z); if (v != null) return v; } return 0; };
     const Y = h => h * EX;
+    function addRing(spec, L){
+      const N = spec.N, half = spec.half, cell = 2 * half / (N - 1), parent = rings[rings.length - 1], blend = cell * 4;
+      const H = new Float32Array(N * N), pos = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2);
+      const { tx0, ty0, tx1, ty1 } = L.I, spanX = tx1 - tx0 + 1, spanY = ty1 - ty0 + 1;
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){
+        const x = -half + i * cell, z = -half + j * cell, k = j * N + i, ll = toLL(x, z);
+        let h = L.elevM(ll[0], ll[1]);
+        if (parent){ const e = half - Math.max(Math.abs(x), Math.abs(z)); if (e < blend){ const p = ringH(parent, x, z); if (p != null){ const w = e / blend; h = p * (1 - w) + h * w; } } }
+        H[k] = h; pos[k*3] = x; pos[k*3+2] = z;
+        const [mx, my2] = merc(ll[0], ll[1], spec.iz); uv[k*2] = (mx - tx0) / spanX; uv[k*2+1] = 1 - (my2 - ty0) / spanY;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const r = { ...spec, cell, H, g, hole: 0 };
+      setIndex(r);
+      const tex = new THREE.CanvasTexture(L.cv); tex.anisotropy = aniso;
+      r.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); r.mesh.receiveShadow = rings.length > 0;
+      scene.add(r.mesh);
+      if (parent){ parent.hole = half - 2 * parent.cell; setIndex(parent); }
+      rings.push(r); relief(r);
+    }
+    function setIndex(r){   // skip the cells a finer ring covers
+      const N = r.N, idx = [];
+      for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++){
+        const x0 = -r.half + i * r.cell, z0 = -r.half + j * r.cell;
+        if (r.hole > 0 && x0 >= -r.hole && x0 + r.cell <= r.hole && z0 >= -r.hole && z0 + r.cell <= r.hole) continue;
+        const a = j * N + i, b = a + 1, c = a + N, d = c + 1; idx.push(a, c, b, b, c, d);
+      }
+      r.g.setIndex(idx);
+    }
+    function relief(r){ const p = r.g.attributes.position; for (let k = 0; k < r.H.length; k++) p.array[k*3+1] = r.H[k] * EX + r.lift; p.needsUpdate = true; r.g.computeVertexNormals(); r.g.computeBoundingSphere(); }
+    addRing(RINGS[0], base);
+
+    // ---------- drawing helpers ----------
+    const basic = (color, opacity = 1, extra = {}) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: THREE.DoubleSide, depthWrite: opacity >= 1, ...extra });
+    const onTop = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
     const tube = (pts, color, r, opacity = 1) => { const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0);
       return new THREE.Mesh(new THREE.TubeGeometry(c, Math.max(2, pts.length * 2), r, 6, false), new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity })); };
     const dashed = (p0, p1, on, off, color, r) => { const g = new THREE.Group(), L = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
@@ -118,25 +185,163 @@
       const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter;
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, depthTest: false, transparent: true }));
       const k = 0.034; s.scale.set(k * w / c.height, k, 1); s.center.set(-0.08, 0.5); s.position.set(x, y, z); s.renderOrder = 10; return s; };
+    const LIFT = 1.5;   // drapes sit just above the inner ring (1.2 m)
+    // a strip along the ground from P to Q (x, z), sampled every `step` m
+    function strip(P, Q, width, color, opacity, lift = LIFT, step = 8){
+      const dx = Q[0] - P[0], dz = Q[1] - P[1], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, nx = -uz * width / 2, nz = ux * width / 2;
+      const n = Math.max(2, Math.ceil(L / step) + 1), pos = [], idx = [];
+      for (let i = 0; i < n; i++){ const t = L * i / (n - 1), cx = P[0] + ux * t, cz = P[1] + uz * t;
+        for (const s of [1, -1]){ const x = cx + nx * s, z = cz + nz * s; pos.push(x, Y(hAt(x, z)) + lift, z); }
+        if (i){ const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+      return new THREE.Mesh(g, basic(color, opacity, onTop)); }
+    // a flat-shaded polygon laid on the ground (ramps); each corner at its own terrain height, edges subdivided
+    function groundPoly(ptsXZ, color, opacity, lift = LIFT){
+      let pts = ptsXZ.slice(); if (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < .01) pts.pop();
+      if (pts.length < 3) return null;
+      const dense = []; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L / 10));
+        for (let k = 0; k < n; k++) dense.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); });
+      const tri = THREE.ShapeUtils.triangulateShape(dense.map(p => new THREE.Vector2(p[0], p[1])), []);
+      const pos = []; dense.forEach(p => pos.push(p[0], Y(hAt(p[0], p[1])) + lift, p[1]));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(tri.flat());
+      return new THREE.Mesh(g, basic(color, opacity, onTop)); }
+    const outline = (ptsXZ, color, w) => { const g = new THREE.Group(); ptsXZ.forEach((p, i) => { const q = ptsXZ[(i + 1) % ptsXZ.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > .5) g.add(strip(p, q, w, color, .95, LIFT + .1, 5)); }); return g; };
+    const col = h => new THREE.Color(h || '#6b4a2e');
 
-    const A = toXZ(data.a), B = toXZ(data.b), len = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len;
-    const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
-    const V = (data.visuals || []).map(v => ({ ...v, p: toXZ(v.thr), dir: [Math.sin(rad(v.crs)), -Math.cos(rad(v.crs))] }));
+    // ---------- X-Plane objects as simple shapes (local coordinates = the object's own: x right, z back, y up) ----------
+    // Heights and roof lines measured from the models in Wayne's X-Plane 12 install (02-Dec-2026, vertex extents and the
+    // roof profile across x). Footprints are the catalog boxes. Colors approximate the models' textures.
+    const L_ = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
+    const SHAPE = {
+      hgr_sm_gray:  { k: 'gable', eave: 4.1, ridge: 5.55, wall: 0xaab1b7, roof: 0x8c949b, door: 'left' },
+      hgr_sm_blue:  { k: 'gable', eave: 4.1, ridge: 5.55, wall: 0x4f7fb3, roof: 0x9aa3aa, door: 'left' },
+      hgr_sm_brown: { k: 'gable', eave: 4.1, ridge: 5.55, wall: 0x8a6a4e, roof: 0x7a6250, door: 'left' },
+      hgr_med_gray: { k: 'gable', eave: 8.5, ridge: 10.2, wall: 0xb2b7bb, roof: 0x8f979e },
+      hgr_eu_25:    { k: 'gable', eave: 5.2, ridge: 6.16, wall: 0xbfc3c6, roof: 0x7f8a94 },
+      hgr_arch_30:  { k: 'arch', eave: 6.9, ridge: 9.8, wall: 0xc8ccce, roof: 0xb4b9bc },
+      shed_tin:     { k: 'gable', eave: 3.8, ridge: 5.44, wall: 0xb9bcbd, roof: 0x9ea3a6 },
+      shed_wood:    { k: 'gable', eave: 3.1, ridge: 4.7, wall: 0x8b6a49, roof: 0x6e5a45 },
+      site_office:  { k: 'flat', h: 3.68, wall: 0xe2dccb, roof: 0x9a9a95, band: 0x3c4652 },
+      office:       { k: 'flat', h: 9.1, wall: 0xd9d4c7, roof: 0x9a9a95, band: 0x3c4652 },
+      fuel_station: { k: 'canopy', h: 3.5 },
+      fuel_avgas_stn: { k: 'tankH', r: 1.05, cy: 1.25, pump: true },
+      fuel_avgas_tank: { k: 'tankH', r: 1.05, cy: 1.25 },
+      fuel_avgas_pump: { k: 'box', h: 1.5, wall: 0xf1f1ee },
+      fuel_tank:    { k: 'tankV', h: 12.1 },
+      fuel_truck:   { k: 'truck', h: 2.4 },
+      fuel_drums:   { k: 'drums', h: 0.9 },
+      ac_prop:      { k: 'plane', wing: 'low', h: 2.4 },
+      ac_c172:      { k: 'plane', wing: 'high', h: 2.8 },
+      car:          { k: 'car' },
+      potty:        { k: 'box', h: 2.25, wall: 0x2f7d6b },
+      picnic:       { k: 'box', h: 0.7, wall: 0x8b6a49 },
+      flag:         { k: 'flag', h: 20 },
+    };
+    const part = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m; };
+    function shape(id, b){
+      const s = SHAPE[id] || { k: 'box', h: 3, wall: 0xbbbbbb }, g = new THREE.Group();
+      const [x0, x1, z0, z1] = b, W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      if (s.k === 'gable' || s.k === 'arch'){   // cross-section across x, extruded along z
+        g.add(part(new THREE.BoxGeometry(W, s.eave, D), L_(s.wall), cx, s.eave / 2, cz));
+        const sh = new THREE.Shape();
+        if (s.k === 'gable'){ sh.moveTo(-W / 2 - .3, 0); sh.lineTo(W / 2 + .3, 0); sh.lineTo(0, s.ridge - s.eave); sh.closePath(); }
+        else { sh.moveTo(-W / 2, 0); for (let i = 0; i <= 16; i++){ const t = Math.PI * i / 16; sh.lineTo(-Math.cos(t) * W / 2, Math.sin(t) * (s.ridge - s.eave)); } sh.closePath(); }
+        const roof = part(new THREE.ExtrudeGeometry(sh, { depth: D + .4, bevelEnabled: false, curveSegments: 16 }), L_(s.roof), cx, s.eave, z0 - .2); g.add(roof);
+        if (s.door === 'left') g.add(part(new THREE.BoxGeometry(.2, s.eave - .5, D * .8), L_(0x3d464f), x0 - .1, (s.eave - .5) / 2, cz));
+      } else if (s.k === 'flat'){
+        g.add(part(new THREE.BoxGeometry(W, s.h, D), L_(s.wall), cx, s.h / 2, cz));
+        g.add(part(new THREE.BoxGeometry(W + .05, Math.min(1.2, s.h * .22), D * .86), L_(s.band), cx, s.h * .55, cz));
+        g.add(part(new THREE.BoxGeometry(W + .3, .2, D + .3), L_(s.roof), cx, s.h + .1, cz));
+      } else if (s.k === 'canopy'){
+        g.add(part(new THREE.BoxGeometry(W, .4, D), L_(0xe9e9e6), cx, s.h - .2, cz));
+        for (const [px, pz] of [[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x0 + .6, z1 - .6], [x1 - .6, z1 - .6]]) g.add(part(new THREE.BoxGeometry(.25, s.h, .25), L_(0x9a9a9a), px, s.h / 2, pz));
+        g.add(part(new THREE.BoxGeometry(.9, 1.6, 1.3), L_(0xd23b2f), cx, .8, cz));
+      } else if (s.k === 'tankH'){
+        const len = s.pump ? D * .62 : D, tz = s.pump ? z1 - len / 2 : cz;
+        const c = part(new THREE.CylinderGeometry(s.r, s.r, len, 18), L_(0xf1f1ee), cx, s.cy, tz); c.rotation.x = Math.PI / 2; g.add(c);
+        const band = part(new THREE.CylinderGeometry(s.r + .03, s.r + .03, .5, 18), L_(0x2a5ea8), cx, s.cy, tz + len * .2); band.rotation.x = Math.PI / 2; g.add(band);
+        for (const f of [-.3, .3]) g.add(part(new THREE.BoxGeometry(s.r * 1.5, s.cy - s.r * .6, .35), L_(0x6b6b6b), cx, (s.cy - s.r * .6) / 2, tz + len * f));
+        if (s.pump) g.add(part(new THREE.BoxGeometry(.9, 1.5, .7), L_(0xf1f1ee), cx, .75, z0 + 1));
+      } else if (s.k === 'tankV'){
+        g.add(part(new THREE.CylinderGeometry(W / 2, W / 2, s.h, 32), L_(0xe9e9e4), cx, s.h / 2, cz));
+        g.add(part(new THREE.ConeGeometry(W / 2 + .1, .6, 32), L_(0xcfcfca), cx, s.h + .3, cz));
+      } else if (s.k === 'truck'){
+        g.add(part(new THREE.BoxGeometry(W, s.h * .75, D * .66), L_(0xe9e9e4), cx, s.h * .45, z1 - D * .33));
+        g.add(part(new THREE.BoxGeometry(W, s.h, D * .3), L_(0xd23b2f), cx, s.h / 2, z0 + D * .15));
+      } else if (s.k === 'drums'){
+        for (let i = 0; i < 3; i++) g.add(part(new THREE.CylinderGeometry(.29, .29, s.h, 12), L_(i % 2 ? 0x2a5ea8 : 0xc23a2e), x0 + .33 + i * .64, s.h / 2, cz));
+      } else if (s.k === 'plane'){   // nose toward -z (the object's heading)
+        const w = L_(0xf4f4f2), bl = L_(0x2a5ea8), len = D, span = W, wingY = s.wing === 'high' ? 2.0 : .75, wz = z0 + len * .32;
+        const f = part(new THREE.CylinderGeometry(.55, .28, len * .85, 10), w, cx, 1.15, z0 + len * .48); f.rotation.x = Math.PI / 2; g.add(f);
+        g.add(part(new THREE.BoxGeometry(1.1, .9, len * .28), w, cx, 1.5, wz));
+        g.add(part(new THREE.BoxGeometry(span, .14, 1.5), w, cx, wingY, wz));
+        g.add(part(new THREE.BoxGeometry(span * .3, .1, .8), w, cx, 1.35, z1 - .5));
+        g.add(part(new THREE.BoxGeometry(.1, s.h - 1.0, 1.0), bl, cx, 1.0 + (s.h - 1.0) / 2, z1 - .5));
+        g.add(part(new THREE.BoxGeometry(1.12, .12, len * .7), bl, cx, 1.1, z0 + len * .45));
+        for (const sx of [-1.1, 1.1]) g.add(part(new THREE.BoxGeometry(.12, .7, .12), L_(0x333333), cx + sx, .35, wz + .6));
+        g.add(part(new THREE.BoxGeometry(.12, .7, .12), L_(0x333333), cx, .35, z0 + .6));
+      } else if (s.k === 'car'){
+        g.add(part(new THREE.BoxGeometry(W, .75, D), L_(0xb3342b), cx, .6, cz));
+        g.add(part(new THREE.BoxGeometry(W * .9, .6, D * .5), L_(0x29313a), cx, 1.25, cz + D * .05));
+      } else if (s.k === 'flag'){
+        g.add(part(new THREE.CylinderGeometry(.06, .1, s.h, 8), L_(0xdddddd), cx, s.h / 2, cz));
+      } else g.add(part(new THREE.BoxGeometry(W, s.h, D), L_(s.wall || 0xbbbbbb), cx, s.h / 2, cz));
+      return g;
+    }
+    const groundAt = p => { const [x, z] = toXZ(p); return [x, Y(hAt(x, z)) + LIFT, z]; };
+    function xpGroup(xp){
+      const g = new THREE.Group();
+      if (xp.ramp){ const P = xp.ramp.map(toXZ), m = groundPoly(P, 0xc8a878, .45); if (m) g.add(m); g.add(outline(P, 0x7fd6ee, .7)); }
+      (xp.objs || []).forEach(o => { const s = shape(o.id, o.box), [x, y, z] = groundAt([o.lat, o.lon]); s.position.set(x, y, z); s.rotation.y = -rad(o.hdg || 0); g.add(s); });
+      (xp.ties || []).forEach(t => { const [x, y, z] = groundAt([t.lat, t.lon]), tg = new THREE.Group();
+        const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 3, 32), basic(0x3d8fd6)); ring.rotation.x = -Math.PI / 2; ring.position.y = .15; tg.add(ring);
+        const ar = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.6, 12), basic(0x8fd8ff)); ar.rotation.x = -Math.PI / 2; ar.position.set(0, .3, -5.2); tg.add(ar);
+        tg.position.set(x, y, z); tg.rotation.y = -rad(t.hdg || 0); g.add(tg); });
+      if (xp.sock){ const [x, y, z] = groundAt(xp.sock), sg = new THREE.Group();
+        sg.add(part(new THREE.CylinderGeometry(.08, .1, 6, 8), L_(0xcfcfcf), 0, 3, 0));
+        const cone = part(new THREE.CylinderGeometry(.45, .2, 3.4, 14, 1, true), L_(0xff7a1a, { side: THREE.DoubleSide }), 0, 5.8, 1.8); cone.rotation.x = Math.PI / 2; sg.add(cone);
+        sg.position.set(x, y, z); g.add(sg); }
+      return g;
+    }
+
+    // ---------- overlays (rebuilt when data, relief or terrain detail change) ----------
+    let A, B, len, ux, uz, mid, V = [], over = null, far = null;
     const altM = (v, d) => (v.thrFt + 50 + d * NM * Math.tan(rad(3)) * FT) / FT;
     const ptAt = (v, d) => [v.p[0] - v.dir[0] * d * NM, v.p[1] - v.dir[1] * d * NM];
-
+    function geom(){
+      A = toXZ(data.a); B = toXZ(data.b); len = Math.hypot(B[0] - A[0], B[1] - A[1]); ux = (B[0] - A[0]) / len; uz = (B[1] - A[1]) / len;
+      mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      V = (data.visuals || []).map(v => ({ ...v, p: toXZ(v.thr), dir: [Math.sin(rad(v.crs)), -Math.cos(rad(v.crs))] }));
+    }
     function overlays(){
-      if (over) scene.remove(over); over = new THREE.Group(); scene.add(over);
-      const w = (data.widthM || 15) / 2, nx = -uz * w, nz = ux * w, lift = 3;
-      const rp = [[A[0]+nx, A[1]+nz], [B[0]+nx, B[1]+nz], [B[0]-nx, B[1]-nz], [A[0]-nx, A[1]-nz]].map(p => new THREE.Vector3(p[0], Y(hAt(p[0], p[1])) + lift, p[1]));
-      over.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([rp[0], rp[1], rp[2], rp[0], rp[2], rp[3]]), new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.DoubleSide })));
-      over.add(tube([A, B].map(p => [p[0], Y(hAt(p[0], p[1])) + lift + 2, p[1]]), 0xffffff, 6));
+      if (over){ scene.remove(over); over.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+      over = new THREE.Group(); scene.add(over);
+      // ramps and taxiways (OpenStreetMap), then runways in their surface colors, edges and dashed centerline
+      (data.aprons || []).forEach(p => { const m = groundPoly(p.map(toXZ), 0xa58a63, .55); if (m) over.add(m); });
+      (data.taxi || []).forEach(t => { const P = t.pts.map(toXZ); if (t.closed){ const m = groundPoly(P, 0xa58a63, .55); if (m) over.add(m); } else for (let i = 1; i < P.length; i++) over.add(strip(P[i - 1], P[i], 10, 0xa58a63, .55)); });
+      (data.hangars || []).forEach(p => { const P = p.map(toXZ); if (P.length < 3) return; const sh = new THREE.Shape(P.map(q => new THREE.Vector2(q[0], -q[1])));
+        const ys = P.map(q => hAt(q[0], q[1])), m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 5 * EX, bevelEnabled: false }), L_(0xd8d4ca));
+        m.rotation.x = -Math.PI / 2; m.position.y = Y(Math.min(...ys)) + LIFT; m.castShadow = m.receiveShadow = true; over.add(m); });
+      const rws = data.rwys && data.rwys.length ? data.rwys : [{ poly: null, color: '#6b4a2e' }];
+      rws.forEach((r, i) => {
+        let P, Q, w;
+        if (r.poly && r.poly.length >= 4){ const q = r.poly.map(toXZ), m1 = [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], m2 = [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2];
+          P = m1; Q = m2; w = Math.hypot(q[0][0] - q[3][0], q[0][1] - q[3][1]); }
+        else { P = A; Q = B; w = data.widthM || 15; }
+        if (!(w > 1)) w = data.widthM || 15;
+        const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]), u = [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L], n = [-u[1], u[0]];
+        over.add(strip(P, Q, w, col(r.color), .72));
+        for (const s of [-1, 1]){ const o = [n[0] * s * (w / 2 - .4), n[1] * s * (w / 2 - .4)]; over.add(strip([P[0] + o[0], P[1] + o[1]], [Q[0] + o[0], Q[1] + o[1]], .8, 0xf0e8da, .85, LIFT + .05)); }
+        if (i === 0) for (let t = 30; t < L - 30; t += 30) over.add(strip([P[0] + u[0] * t, P[1] + u[1] * t], [P[0] + u[0] * (t + 15), P[1] + u[1] * (t + 15)], .9, 0xffffff, .9, LIFT + .1, 5));
+      });
+      // seen from afar the draped runway is only a few pixels wide: a white line marks it until the camera comes within 2 km
+      far = tube([A, B].map(p => [p[0], Y(hAt(p[0], p[1])) + 8, p[1]]), 0xffffff, 5, .85); over.add(far);
       if (data.labA) over.add(label(data.labA, '#ffffff', A[0] - ux * 80, Y(hAt(A[0], A[1])) + 60, A[1] - uz * 80));
       if (data.labB) over.add(label(data.labB, '#ffffff', B[0] + ux * 80, Y(hAt(B[0], B[1])) + 60, B[1] + uz * 80));
       if (data.pattern){
         // v0.77: no AFAC elevation: 1,000 ft above the terrain model's runway elevation (mean of the two ends)
         const tpaM = data.pattern.tpaM != null ? data.pattern.tpaM : (hAt(A[0], A[1]) + hAt(B[0], B[1])) / 2 + 1000 / FT;
-        const lbl = data.pattern.tpaM != null ? data.pattern.label : `TPA ≈ ${fmt(r10(tpaM * FT))}' (terrain)`;
+        const lbl = data.pattern.tpaM != null ? data.pattern.label : `TPA ≈ ${fmt(r10(tpaM * FT))}' (${tx('terrain', 'terreno')})`;
         const y = Y(tpaM);
         data.pattern.legs.forEach(([p, q]) => { const P = toXZ(p), Q = toXZ(q); over.add(dashed([P[0], y, P[1]], [Q[0], y, Q[1]], 150, 100, 0x33d1ff, 9)); });
         if (lbl && data.pattern.dot){ const D = toXZ(data.pattern.dot); over.add(label(lbl, '#ffffff', D[0], y + 40, D[1])); }
@@ -153,8 +358,7 @@
             const o = new THREE.Mesh(new THREE.OctahedronGeometry(40), new THREE.MeshBasicMaterial({ color: 0xffb000 })); o.position.set(c[0], y, c[1]); over.add(o);
             over.add(label(`${v.id} ${Number.isInteger(m.d) ? m.d : m.d.toFixed(1)}NM ${fmt(m.alt)}'`, '#ffb000', c[0], y, c[1])); });
         }
-        // v0.78: a red post on the actual high point, from the ground (mesh) up to that terrain's height, labeled with the
-        // clearance; a thin red line from its top to the path shows the gap
+        // v0.78: a red post on the actual high point, labeled with the clearance; a thin red line from its top to the path
         if (v.warn){ const H = toXZ(v.warn.p), top = v.warn.terrFt / FT, g = hAt(H[0], H[1]), c = ptAt(v, v.warn.d), pathY = Y(altM(v, v.warn.d));
           over.add(tube([[H[0], Y(Math.min(g, top)) - 5, H[1]], [H[0], Y(Math.max(g, top)) + 40, H[1]]], 0xe0705f, 18));
           over.add(tube([[H[0], Y(top), H[1]], [c[0], pathY, c[1]]], 0xe0705f, 4));
@@ -162,22 +366,40 @@
         if (v.pen != null){ const c = ptAt(v, v.pen), g = hAt(c[0], c[1]); over.add(tube([[c[0], Y(g) - 5, c[1]], [c[0], Y(g) + 150, c[1]]], 0xe0705f, 18));
           over.add(label(ES ? `terreno ${v.pen} NM: termina la línea` : `terrain ${v.pen} NM: line ends`, '#ff8a75', c[0], Y(g) + 170, c[1])); }
       });
+      if (data.xp){ const g = xpGroup(data.xp); g.scale.y = 1; over.add(g); }
+      // sun shadows centered on the ramp (X-Plane tab) or the airstrip middle
+      const sc = data.xp && data.xp.spot ? toXZ(data.xp.spot) : mid, sy = Y(hAt(sc[0], sc[1]));
+      sun.target.position.set(sc[0], sy, sc[1]); sun.position.set(sc[0] - 520, sy + 600, sc[1] + 440);
     }
 
-    // views: every one turns around the runway midpoint (Wayne)
+    // ---------- views: the airstrip and finals turn around the runway midpoint; Ramp turns around the ramp ----------
     const grp = box.querySelector('.v3-grp');
-    const views = [['ov', tx('Airstrip', 'Pista')], ...V.map((v, i) => ['v' + i, ES ? `final RWY ${v.id}` : `RWY ${v.id} final`])];
-    if (!V.length) [[data.labA, A, [ux, uz]], [data.labB, B, [-ux, -uz]]].forEach(([id, p, dir], i) => views.push(['r' + i, ES ? `final RWY ${id || (i ? 'extremo B' : 'extremo A')}` : `RWY ${id || (i ? 'end B' : 'end A')} final`]));
-    grp.innerHTML = views.map(([k, t], i) => `<button data-v="${k}" aria-pressed="${i === 0}">${t}</button>`).join('');
     let current = 'ov';
+    function viewButtons(){
+      const views = [['ov', tx('Airstrip', 'Pista')]];
+      if (data.xp && data.xp.spot) views.push(['ramp', tx('Ramp', 'Plataforma')]);
+      V.forEach((v, i) => views.push(['v' + i, ES ? `final RWY ${v.id}` : `RWY ${v.id} final`]));
+      if (!V.length) [data.labA, data.labB].forEach((id, i) => views.push(['r' + i, ES ? `final RWY ${id || (i ? 'extremo B' : 'extremo A')}` : `RWY ${id || (i ? 'end B' : 'end A')} final`]));
+      if (!views.some(v => v[0] === current)) current = 'ov';
+      grp.innerHTML = views.map(([k, t]) => `<button data-v="${k}" aria-pressed="${k === current}">${t}</button>`).join('');
+    }
     function fly(k){
       current = k; grp.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === k)));
       const midH = Y((hAt(A[0], A[1]) + hAt(B[0], B[1])) / 2);
       controls.target.set(mid[0], midH, mid[1]);
       if (k === 'ov'){
-        // v0.82: low oblique from due south looking north, so 3-D opens north-up like the 2-D map (Wayne; was 340° from the NNW)
+        // v0.82: low oblique from due south looking north, so 3-D opens north-up like the 2-D map (Wayne)
         const az = rad(180), hd = 4200;
         camera.position.set(mid[0] + Math.sin(az) * hd, midH + 1120 * EX, mid[1] - Math.cos(az) * hd);
+      } else if (k === 'ramp'){
+        // v1.12: from the runway side of the ramp, 20° off square, looking across it (the SBY mockup's view)
+        const S2 = toXZ(data.xp.spot), sy = Y(hAt(S2[0], S2[1])), t = (S2[0] - A[0]) * ux + (S2[1] - A[1]) * uz, on = [A[0] + ux * t, A[1] + uz * t];
+        let dx = on[0] - S2[0], dz = on[1] - S2[1]; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+        const a = rad(20), cx = dx * Math.cos(a) - dz * Math.sin(a), cz = dx * Math.sin(a) + dz * Math.cos(a);
+        const ext = data.xp.ramp ? Math.max(...data.xp.ramp.map(p => { const q = toXZ(p); return Math.hypot(q[0] - S2[0], q[1] - S2[1]); })) : 50;
+        const d = Math.max(150, ext * 2.6), hd = d * Math.cos(rad(24));
+        controls.target.set(S2[0], sy + 2, S2[1]);
+        camera.position.set(S2[0] + cx * hd, sy + d * Math.sin(rad(24)), S2[1] + cz * hd);
       } else if (k[0] === 'v'){
         const v = V[+k.slice(1)], c = ptAt(v, 3);
         camera.position.set(c[0] + v.dir[1] * 250, Y(altM(v, 3)) + 120, c[1] - v.dir[0] * 250);
@@ -187,31 +409,46 @@
       }
       clearTerrain(); controls.update();
     }
-    // v0.82: lift the camera if terrain sits under it or between it and the runway midpoint (150 m clear, scaled with relief)
+    // v0.82: lift the camera if terrain sits under it or between it and the target (150 m clear, less on close views)
     function clearTerrain(){
-      const c = camera.position, t = controls.target, m = 150 * EX; let need = c.y;
-      for (let i = 0; i <= 40; i++){ const f = i / 50;   // stop short of the target: the field itself is at target height
+      const c = camera.position, t = controls.target, m = Math.min(150, c.distanceTo(t) * 0.2) * EX; let need = c.y;
+      for (let i = 0; i <= 40; i++){ const f = i / 50;
         const x = c.x + (t.x - c.x) * f, z = c.z + (t.z - c.z) * f;
-        if (Math.abs(x) > half || Math.abs(z) > half) continue;
+        if (Math.abs(x) > RINGS[0].half || Math.abs(z) > RINGS[0].half) continue;
         need = Math.max(need, (Y(hAt(x, z)) + m - t.y * f) / (1 - f)); }
       c.y = need;
     }
     grp.addEventListener('click', e => { const b = e.target.closest('button'); if (b) fly(b.dataset.v); });
     box.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => {
       box.querySelectorAll('[data-ex]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      EX = +b.dataset.ex; setRelief(); overlays(); fly(current); }));
-    box.querySelector('.v3-cau').hidden = !V.length;
-    const hud = box.querySelector('.v3-hud');
-    const north = box.querySelector('.v3-north');   // v0.82: turns with the view; its arrow always points true north
-    const cau = box.querySelector('.v3-cau');
-    const place = () => { const t = (cau.hidden ? 0 : cau.offsetTop + cau.offsetHeight) + 8; hud.style.top = (t + 4) + 'px'; north.style.top = t + 'px'; };   // v0.83: below the caution banner, however many lines it wraps to
+      EX = +b.dataset.ex; rings.forEach(relief); overlays(); fly(current); }));
+    const hud = box.querySelector('.v3-hud'), north = box.querySelector('.v3-north'), cau = box.querySelector('.v3-cau');
+    const place = () => { const t = (cau.hidden ? 0 : cau.offsetTop + cau.offsetHeight) + 8; hud.style.top = (t + 4) + 'px'; north.style.top = t + 'px'; };   // v0.83: below the caution banner
     const size = () => { place(); const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(size); ro.observe(box);
-    setRelief(); overlays(); size(); fly('ov');
+    let sharp = '';
+    my.update = d => { data = d; geom(); cau.hidden = !V.length; place(); overlays(); const was = current; viewButtons(); if (was !== current) fly(current); };
+    geom(); cau.hidden = !V.length; viewButtons(); overlays(); size(); fly('ov');
     let raf = 0;
-    const loop = () => { if (!my.alive) return; controls.update(); hud.textContent = `${tx('eye', 'ojo')} ${fmt(camera.position.y / EX * FT)}' MSL`; north.style.transform = `rotate(${(-Math.atan2(controls.target.x - camera.position.x, camera.position.z - controls.target.z)) * 180 / Math.PI}deg)`; renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
+    const loop = () => { if (!my.alive) return; controls.update();
+      const g = Y(hAt(camera.position.x, camera.position.z)) + 8; if (camera.position.y < g) camera.position.y = g;   // never under the ground
+      if (far) far.visible = Math.hypot(camera.position.x - mid[0], camera.position.z - mid[1]) > 2000;
+      hud.textContent = `${tx('eye', 'ojo')} ${fmt(camera.position.y / EX * FT)}' MSL${sharp}`;
+      north.style.transform = `rotate(${(-Math.atan2(controls.target.x - camera.position.x, camera.position.z - controls.target.z)) * 180 / Math.PI}deg)`;
+      renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
     loop();
     my.dispose = () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); renderer.dispose(); };
+
+    // the two inner rings, after the first picture is up
+    (async () => {
+      for (let i = 1; i < RINGS.length; i++){
+        const spec = { ...RINGS[i], iz: RINGS[i].iz || Math.max(15, Math.min(18, data.satZ || 18)) };
+        sharp = tx(' · sharpening…', ' · afinando…');
+        try { const L = await loadRing(C, spec); if (!my.alive) return; addRing(spec, L); overlays(); }   // the camera stays where the pilot put it
+        catch (e){ break; }   // keep what's loaded
+      }
+      sharp = '';
+    })();
   }
 
   function close(){ if (!S) return; S.alive = false; try { S.dispose && S.dispose(); } catch(e){} S.box.innerHTML = ''; S = null; }

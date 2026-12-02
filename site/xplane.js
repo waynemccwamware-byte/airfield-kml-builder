@@ -504,9 +504,13 @@
     if (!aptIt) throw new Error('no apt.dat or layout file found in what you chose');
     const apt = parseAptDat(await txt(aptIt));
     const objs = [], unknown = new Set(), errors = [], exclLists = [];
+    // v1.09: the same object read twice (the pack's zip and its DSF both chosen, or a DSF and its text export) is kept once:
+    // same object, same spot to about 0.1 m, same heading
+    const seenObj = new Set(); let dupObjs = 0;
     // a windsock placed as an object (Gateway packs do this) counts as the airport's windsock (v0.54)
     const place = list => { exclLists.push(list.excl); list.forEach(o => { const c = BY_PATH[o.path];
-      if (c) objs.push({ id: c.id, lat: o.lat, lon: o.lon, hdg: o.hdg });
+      if (c){ const k = c.id + '|' + (+o.lat).toFixed(6) + '|' + (+o.lon).toFixed(6) + '|' + Math.round(+o.hdg || 0);
+        if (seenObj.has(k)) dupObjs++; else { seenObj.add(k); objs.push({ id: c.id, lat: o.lat, lon: o.lon, hdg: o.hdg }); } }
       else if (/landscape\/windsock/.test(o.path)){ if (!apt.windsock) apt.windsock = [o.lat, o.lon]; }
       else unknown.add(o.path); }); };
     for (const it of items.filter(it => /\.txt$/i.test(it.name) && !/readme|copying/i.test(it.name))){
@@ -516,6 +520,7 @@
       try { place(parseDsf(await it.get())); }
       catch (e){ errors.push(it.name.split('/').pop() + ': ' + e.message); }
     }
+    if (dupObjs) errors.push(dupObjs + ' repeated object' + (dupObjs === 1 ? '' : 's') + ' left out (the same scenery chosen twice?)');
     return { apt, objs, excl: mergeExcl(exclLists), unknown: [...unknown], errors };
   }
   const BY_PATH = {}; CATALOG.forEach(g => g.items.forEach(i => { BY_PATH[i.path] = i; }));

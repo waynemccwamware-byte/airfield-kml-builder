@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.19 (04-Dec-2026, branch preview): trial floating Feedback button (GGP-FAB TRIAL block before the footer script) — bottom-right, icon-only on phones, × hides it for the session, fades out while the footer or the expanded map is on screen, lifts above map controls, email body ends with one context line (app/version, device, OS, browser, window size) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.18 (04-Dec-2026): inside 0.5 NM, terrain more than 50 ft above the 3° path itself removes the visual approach for that end (same message, map marker, KML point and 3-D post as the main check), as v0.76 does from 0.5 NM out; up to 50 ft above keeps the line with the amber note (Wayne: PCH RWY 13, ridge 80 ft above the path 0.15 NM out, about 82 m right; checked ALA 60 ft, SQA, SBY, GLL, GRA, ISM 35, PCH 31 stay as they were). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.17 (04-Dec-2026): the 20:1 line gets the main check's 50 ft terrain-model allowance: amber "terrain penetrates" only beyond 50 ft; smaller hits read "clear within the terrain model's 50 ft allowance (highest point N ft above the surface)" (Wayne: PCH 31, ISM 35 and GLL 32 runway-end hits of 20–40 ft at 0.03–0.05 NM were noise from ~34 m terrain pixels; PCH 13's 150 ft stays flagged). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.16 (04-Dec-2026): stronger terrain wording, verdict first in bold (Wayne): "terrain penetrates the 3° path by as much as N ft", "minimal terrain clearance of ~N ft below the path", 20:1 "terrain penetrates it by as much as N ft" / "clear; minimal margin of ~N ft"; same in Spanish and in the KML/pack description. -->
@@ -575,7 +576,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.18</span>
+    <span class="ver mono">v1.19</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -3214,6 +3215,147 @@ b{ color:#f5a623; }
   loadList();
 })();
 </script>
+<!-- GGP-FAB TRIAL v0.1 · 04-Dec-2026 · floating Feedback button, trial in Mexican Airstrips only (not yet in App Conventions or the footer master).
+     Bottom-right, above everything but the app's own overlays (z-index 2500 < expanded map 3000, pop-ups 3000/5000).
+     Phones: round icon-only; wider screens: icon + "Feedback" pill. × hides it for this browser session.
+     Fades out while the footer (with its own Feedback pill) is on screen, and while the map is expanded.
+     Lifts itself above any map control (Leaflet attribution) it would cover.
+     Email: same address and subject as the footer pill, plus one short context line at the bottom of the body. -->
+<style>
+.ggp-fab-wrap{ position:fixed; z-index:2500; right:max(14px, env(safe-area-inset-right)); bottom:max(14px, calc(env(safe-area-inset-bottom) + 6px));
+  transition:opacity .2s ease, transform .2s ease; }
+.ggp-fab-wrap.off{ opacity:0; pointer-events:none; transform:translateY(8px); }
+.ggp-fab{ display:inline-flex; align-items:center; gap:7px; margin:0; padding:9px 16px 9px 14px; border:1px solid var(--amber-dim, #7a5a1e);
+  border-radius:22px; background:var(--bg-panel, #1b222c); color:var(--text-primary, #e7e4dc); cursor:pointer;
+  font:500 13px/1.2 'IBM Plex Sans', system-ui, -apple-system, sans-serif; box-shadow:0 6px 20px rgba(0,0,0,.5);
+  transition:border-color .15s ease, color .15s ease; -webkit-tap-highlight-color:transparent; }
+.ggp-fab svg{ width:17px; height:17px; flex-shrink:0; color:var(--amber, #f5a623); }
+.ggp-fab:hover{ border-color:var(--amber, #f5a623); color:var(--amber, #f5a623); }
+.ggp-fab:focus-visible, .ggp-fab-x:focus-visible{ outline:2px solid var(--amber, #f5a623); outline-offset:2px; }
+.ggp-fab-x{ position:absolute; top:-9px; left:-9px; width:22px; height:22px; padding:0; border-radius:50%;
+  border:1px solid var(--bezel-hi, #3a4454); background:var(--bg-deep, #10141a); color:var(--text-muted, #8b93a1);
+  font:13px/20px 'IBM Plex Sans', sans-serif; text-align:center; cursor:pointer; opacity:.85; }
+.ggp-fab-x:hover{ color:var(--text-primary, #e7e4dc); opacity:1; }
+.ggp-fab-note{ position:absolute; right:0; bottom:calc(100% + 10px); width:min(300px, calc(100vw - 28px)); padding:10px 12px;
+  border:1px solid var(--bezel-hi, #3a4454); border-radius:8px; background:var(--bg-panel, #1b222c); box-shadow:0 6px 20px rgba(0,0,0,.5);
+  font:12px/1.5 'IBM Plex Sans', system-ui, sans-serif; color:var(--text-muted, #8b93a1); }
+.ggp-fab-note b{ color:var(--text-primary, #e7e4dc); font-weight:500; user-select:all; }
+.ggp-fab-note button{ margin-left:8px; padding:3px 10px; border:1px solid var(--bezel-hi, #3a4454); border-radius:12px; background:transparent;
+  color:var(--amber, #f5a623); font:inherit; cursor:pointer; }
+@media (max-width:600px){
+  .ggp-fab{ width:46px; height:46px; padding:0; justify-content:center; border-radius:50%; }
+  .ggp-fab svg{ width:20px; height:20px; }
+  .ggp-fab .ggp-fab-label{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+}
+@media print{ .ggp-fab-wrap{ display:none !important; } }
+</style>
+<div class="ggp-fab-wrap off" id="ggpFab" hidden>
+  <button class="ggp-fab" type="button" data-app="Mexican Airstrips for your EFB and Sim"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="ggp-fab-label">Feedback</span></button>
+  <button class="ggp-fab-x" type="button">×</button>
+</div>
+<script>
+(() => {
+  const wrap = document.getElementById('ggpFab');
+  if (!wrap) return;
+  const G = window.ggpLang || { L: (a) => a };
+  const L = (en, es) => G.L(en, es);
+  const KEY = 'ggpFabHidden';
+  let hiddenForSession = false;
+  try { hiddenForSession = sessionStorage.getItem(KEY) === '1'; } catch (e) { /* storage blocked: show it */ }
+  if (hiddenForSession) return;
+
+  const fab = wrap.querySelector('.ggp-fab'), x = wrap.querySelector('.ggp-fab-x');
+  const label = L('Feedback', 'Comentarios');
+  fab.querySelector('.ggp-fab-label').textContent = label;
+  fab.title = L('Feedback to GeezerGeek Pilot (opens your email app)', 'Comentarios a GeezerGeek Pilot (abre tu app de correo)');
+  fab.setAttribute('aria-label', fab.title);
+  x.title = L('Hide this button until you next open the app', 'Ocultar este botón hasta que vuelvas a abrir la app');
+  x.setAttribute('aria-label', x.title);
+  wrap.hidden = false;
+
+  // ---- when to show: not while the footer is on screen, not while the map is expanded ----
+  let footerInView = false;
+  const update = () => {
+    const off = footerInView || document.body.classList.contains('map-big');
+    wrap.classList.toggle('off', off);
+    if (off) { const n = wrap.querySelector('.ggp-fab-note'); if (n) n.remove(); }
+    // lift above any map control it would cover (Leaflet attribution sits bottom-right)
+    wrap.style.transform = '';
+    if (off) return;
+    const r = fab.getBoundingClientRect();
+    let lift = 0;
+    document.querySelectorAll('.leaflet-control, .maplibregl-ctrl').forEach((c) => {
+      const b = c.getBoundingClientRect();
+      if (!b.width || !b.height) return;
+      if (b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom) lift = Math.max(lift, r.bottom - b.top + 8);
+    });
+    if (lift) wrap.style.transform = 'translateY(-' + Math.round(lift) + 'px)';
+  };
+  let raf = 0;
+  const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
+  const footer = document.querySelector('.ggp-footer');
+  if (footer && 'IntersectionObserver' in window) {
+    new IntersectionObserver((es) => { footerInView = es.some((e) => e.isIntersecting); soon(); }).observe(footer);
+  }
+  new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('scroll', soon, { passive: true });
+  window.addEventListener('resize', soon);
+  setTimeout(soon, 400);
+
+  x.addEventListener('click', () => {
+    try { sessionStorage.setItem(KEY, '1'); } catch (e) { /* fine: hidden until reload */ }
+    wrap.remove();
+  });
+
+  // ---- one short context line, so a report says where it came from ----
+  const context = () => {
+    const ua = navigator.userAgent;
+    const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    let dev = 'Computer', os = '';
+    let m;
+    if (/iPhone/.test(ua)) dev = 'iPhone';
+    else if (ipad) dev = 'iPad';
+    else if (/Android/.test(ua)) dev = /Mobile/.test(ua) ? 'Android phone' : 'Android tablet';
+    else if (/Macintosh/.test(ua)) dev = 'Mac';
+    else if (/Windows/.test(ua)) dev = 'Windows';
+    if ((m = /OS (\d+)[_.](\d+)/.exec(ua)) && (dev === 'iPhone' || dev === 'iPad')) os = 'iOS ' + m[1] + '.' + m[2];
+    else if ((m = /Android (\d+(\.\d+)?)/.exec(ua))) os = 'Android ' + m[1];
+    const br = /CriOS|Chrome\//.test(ua) && !/Edg/.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Edg/.test(ua) ? 'Edge' : /Safari\//.test(ua) ? 'Safari' : '';
+    const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    const ver = (document.querySelector('.title-row .ver') || {}).textContent || '';
+    const parts = [fab.dataset.app + (ver ? ' ' + ver.trim() : ''), [dev, os].filter(Boolean).join(' '), standalone ? 'Home Screen app' : br, innerWidth + '×' + innerHeight];
+    return parts.filter(Boolean).join(' · ');
+  };
+
+  fab.addEventListener('click', () => {
+    const addr = ['waynemcc', 'wamware.com'].join('@');
+    const subject = 'GeezerGeek feedback: ' + fab.dataset.app;
+    const body = '\n\n\n— ' + context();
+    let left = false;
+    const onLeave = () => { left = true; };
+    window.addEventListener('blur', onLeave, { once: true });
+    document.addEventListener('visibilitychange', onLeave, { once: true });
+    window.location.href = 'mailto:' + addr + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    setTimeout(() => {
+      window.removeEventListener('blur', onLeave);
+      document.removeEventListener('visibilitychange', onLeave);
+      if (left || !document.hasFocus() || wrap.querySelector('.ggp-fab-note')) return;   // an email app opened
+      const note = document.createElement('div');
+      note.className = 'ggp-fab-note';
+      note.setAttribute('role', 'status');
+      note.innerHTML = L('No email app opened? Write to ', '¿No se abrió tu app de correo? Escribe a ') + '<b></b><button type="button">' + L('Copy address', 'Copiar dirección') + '</button>';
+      note.querySelector('b').textContent = addr;
+      note.querySelector('button').addEventListener('click', async (e) => {
+        try { await navigator.clipboard.writeText(addr); e.target.textContent = L('Copied', 'Copiada'); }
+        catch (err) { e.target.textContent = L('Select it above', 'Selecciónala arriba'); }
+      });
+      wrap.appendChild(note);
+      setTimeout(() => note.remove(), 12000);
+    }, 1500);
+  });
+})();
+</script>
+<!-- GGP-FAB TRIAL END -->
 <!-- GGP-FOOTER-JS START v1.17 · 02-Dec-2026 · shared footer script, App Conventions §6a/§6b · master: Control Panel repo tools/ggp-footer -->
 <script>
 (() => {

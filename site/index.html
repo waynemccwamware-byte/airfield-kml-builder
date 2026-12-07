@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.20 (07-Dec-2026): deep link and embed mode for Planning Emergency Airstrips' Preview pop-up (Wayne). ?afac=<permit file>&des=<designator>&name=<name> opens that airstrip (it is not remembered as the last airfield); &view=3d opens the 3-D view once the runway is built; &embed=1 shows only the preview map, its legend and the 3-D / 2-D button — no title, nav, steps, tabs, Edit runway ends, footer or Feedback button; app swipe and Cmd-[ / Cmd-] off; visual approaches on without the pop-up (an always-visible advisory line instead, nothing saved); the open counter is not hit. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.19 (04-Dec-2026): floating Feedback button at the bottom right, from the shared footer v1.18 (trialled here first on deploy preview #5) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.18 (04-Dec-2026): inside 0.5 NM, terrain more than 50 ft above the 3° path itself removes the visual approach for that end (same message, map marker, KML point and 3-D post as the main check), as v0.76 does from 0.5 NM out; up to 50 ft above keeps the line with the amber note (Wayne: PCH RWY 13, ridge 80 ft above the path 0.15 NM out, about 82 m right; checked ALA 60 ft, SQA, SBY, GLL, GRA, ISM 35, PCH 31 stay as they were). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.17 (04-Dec-2026): the 20:1 line gets the main check's 50 ft terrain-model allowance: amber "terrain penetrates" only beyond 50 ft; smaller hits read "clear within the terrain model's 50 ft allowance (highest point N ft above the surface)" (Wayne: PCH 31, ISM 35 and GLL 32 runway-end hits of 20–40 ft at 0.03–0.05 NM were noise from ~34 m terrain pixels; PCH 13's 150 ft stays flagged). -->
@@ -24,6 +25,10 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Leaflet 1.9.4 (pinned, jsDelivr) for the preview map, App Conventions §7 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script>
+  // v1.20: embed mode (Planning Emergency Airstrips' Preview pop-up): set before the page draws
+  (function(){ try { var q = new URLSearchParams(location.search); if (q.get('embed') === '1'){ var h = document.documentElement; h.classList.add('embed'); h.setAttribute('data-ggp-noswipe', ''); } } catch (e) {} })();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <!-- NOAA World Magnetic Model WMM-2025 via geomagnetism 0.2.0 (Apache-2.0), bundled: vendor/wmm.js (v0.18) -->
 <script src="vendor/wmm.js"></script>
@@ -593,6 +598,17 @@
 <!-- GGP-FOOTER-CSS END -->
 <style>/* 02-Dec-2026: same 12 px side margin in every app (title 16 px from the edge on a phone) */
 html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(12px, env(safe-area-inset-right)); }
+/* v1.20: embed mode — only the preview map, its legend and the 3-D / 2-D button (Planning Emergency Airstrips' Preview pop-up) */
+.embed-note{ display:none; }
+html.embed body{ padding:6px 8px !important; }
+html.embed .ggp-nav-row, html.embed .title-row, html.embed .purpose-line, html.embed .web-note, html.embed .es-beta,
+html.embed .ggp-footer, html.embed .ggp-fab-wrap, html.embed .step:not(#stepOut), html.embed #stepOut .step-num, html.embed #stepOut h2,
+html.embed #btnPick, html.embed #editHint, html.embed #undoLine, html.embed #stepOut .seg, html.embed #paneEFB, html.embed #paneXP{ display:none !important; }
+html.embed #stepOut:not([hidden]){ display:block; padding:0; background:none; border:0; box-shadow:none; }
+html.embed .embed-note{ display:block; margin:0 0 6px; padding:5px 10px; border-radius:6px; background:var(--amber); color:#111; font-size:12.5px; }
+html.embed .map{ height:calc(100vh - 118px); min-height:260px; }
+html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
+@media (max-width:600px){ html.embed .map, html.embed .map3d{ height:calc(100vh - 160px); } }
 </style>
 </head>
 <body>
@@ -604,7 +620,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.19</span>
+    <span class="ver mono">v1.20</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -690,6 +706,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       <div class="step-num">4</div>
       <div class="step-body">
         <h2 data-es="Vista previa; luego mándalo a tu EFB o simulador">Preview, then send to your EFB or sim</h2>
+        <p class="embed-note" data-es="<b>Solo orientativo</b> · para conciencia situacional · no apto para navegación. Pista, circuito y aproximaciones visuales calculados con datos de la AFAC, OpenStreetMap y un modelo de terreno."><b>Advisory only</b> · for situational awareness · not for navigation. Runway, pattern and visual approaches worked out from AFAC, OpenStreetMap and a terrain model.</p>
         <div class="map" id="map" role="region" aria-label="Preview map of the airfield KML" data-es-aria-label="Mapa de vista previa del KML del aeródromo"></div>
         <div class="legend" id="legend"></div>
         <div class="map3d" id="map3d" hidden role="region" aria-label="3-D view of the airstrip"></div>
@@ -855,6 +872,12 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
   const G = window.ggpLang || { L: (a) => a, es: false, lang: 'en', apply(){}, dmy: s => s, date: s => s };
   G.apply();
   const tx = (en, es) => G.L(en, es), ES = G.es;
+  // v1.20: deep link (?afac= / des= / name=), 3-D on open (view=3d), embed mode (embed=1) for Planning Emergency Airstrips' Preview
+  const QS = new URLSearchParams(location.search);
+  const EMBED = QS.get('embed') === '1';
+  const LINK = (QS.get('afac') || QS.get('des') || QS.get('name')) ? { file: QS.get('afac') || '', des: (QS.get('des') || '').toUpperCase(), name: QS.get('name') || '' } : null;
+  let want3d = QS.get('view') === '3d';
+  if (EMBED){ const n = document.getElementById('ggpNav'); if (n) n.remove(); }   // no Cmd-[ / Cmd-] (ggp-nav.js needs #ggpNav); swipe is off via data-ggp-noswipe
   // X-Plane catalog, exclusion types and vegetation presets load before the language core, so their Spanish goes in here
   if (ES){
     const CAT_ES = { Hangars:'Hangares', Fuel:'Combustible', 'Aircraft and vehicles':'Aeronaves y vehículos', Other:'Otros' };
@@ -967,7 +990,8 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       load();          // box settings only; the search starts empty (v0.10)
       fetch('data/mx-icao.json').then(r => r.json()).then(d => { ICAO = ICAO || d; }).catch(() => {});
       $('q').value = '';
-      if (!new URLSearchParams(location.search).get('xp')) restoreLast();   // v0.87
+      if (LINK) openLinked();               // v1.20
+      else if (!new URLSearchParams(location.search).get('xp')) restoreLast();   // v0.87
       openSharedLink();     // v0.51
     } catch (e){
       $('listStatus').className = 'status warn';
@@ -1248,8 +1272,16 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
       $('q').value = r.des || r.name; pick(r);
     } catch(e){}
   }
-  function pick(r){
-    try { localStorage.setItem(LAST_KEY, JSON.stringify({ des: r.des || '', name: r.name, file: r.file || '' })); } catch(e){}
+  // v1.20: ?afac=<permit file>&des=&name= opens that airstrip; file first (unique), then designator + name, then designator alone
+  function openLinked(){
+    const R = DATA.records, nm = s => String(s || '').trim().toUpperCase();
+    const r = (LINK.file && R.find(x => x.file === LINK.file)) || (LINK.des && LINK.name && R.find(x => nm(x.des) === LINK.des && nm(x.name) === nm(LINK.name)))
+      || (LINK.des && R.find(x => nm(x.des) === LINK.des)) || (LINK.name && R.find(x => nm(x.name) === nm(LINK.name)));
+    if (!r){ $('listStatus').className = 'status warn'; $('listStatus').textContent = tx('That airstrip isn\'t on AFAC\'s current list.', 'Esa pista no está en la lista vigente de la AFAC.'); if (EMBED) document.body.insertAdjacentHTML('afterbegin', `<p class="embed-note" style="display:block">${tx('That airstrip isn\'t on AFAC\'s current list, so there is no preview.', 'Esa pista no está en la lista vigente de la AFAC, así que no hay vista previa.')}</p>`); return; }
+    $('q').value = r.des || r.name; pick(r, true);
+  }
+  function pick(r, linked){
+    if (!linked) try { localStorage.setItem(LAST_KEY, JSON.stringify({ des: r.des || '', name: r.name, file: r.file || '' })); } catch(e){}
     rec = r; osm = null; geo = null;
     $('results').innerHTML = '';
     manualEnds = loadEnds(r);          // v0.51
@@ -1667,6 +1699,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
     }
     $('stepOut').hidden = !geo && r.lat == null;
     draw();
+    if (want3d && geo){ want3d = false; set3d(true); }   // v1.20: view=3d
   }
 
   // ---------- airfield box: runway-aligned rectangle around runway + ramp/taxiways, plus margin ----------
@@ -3232,13 +3265,14 @@ b{ color:#f5a623; }
   $('visCancel').addEventListener('click', () => visClose(false));
   $('visModal').addEventListener('keydown', e => { if (e.key === 'Escape') visClose($('visCancel').hidden); if (e.key === 'Tab'){ const f = [$('visCancel'), $('visOk')]; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + 1) % 2].focus(); } });
   $('visLen').addEventListener('change', () => { save(); if (geo){ visUpdate(); draw(); } });
-  try { if (localStorage.getItem(VIS_KEY) === 'on'){ $('optVis').checked = true; visChanged(); } } catch(e){}
+  if (EMBED){ $('optVis').checked = true; visChanged(); }   // v1.20: the preview shows them, with the advisory line always on screen
+  else try { if (localStorage.getItem(VIS_KEY) === 'on'){ $('optVis').checked = true; visChanged(); } } catch(e){}
 
   function save(){ try { localStorage.setItem(KEY, JSON.stringify({ buf: $('buf').value, box: $('optBox').checked, pat: $('optPat').checked, patW: $('patW').value, visLen: $('visLen').value })); } catch(e){} }
   function load(){ let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){} if (s.buf) $('buf').value = s.buf; if (s.box === false) $('optBox').checked = false; if (s.pat === false) $('optPat').checked = false; if (s.patW) $('patW').value = s.patW; if (s.visLen) $('visLen').value = s.visLen; return s; }
 
   // ---- open counter (App Conventions §6b; Tally, counts silently, never blocks the app) ----
-  fetch('https://tally.yuki.sh/counters/wamware/airfield-kml-builder', { method: 'POST' }).catch(() => {});
+  if (!EMBED) fetch('https://tally.yuki.sh/counters/wamware/airfield-kml-builder', { method: 'POST' }).catch(() => {});   // v1.20: a preview inside Planning Emergency Airstrips isn't an app open
 
   loadList();
 })();

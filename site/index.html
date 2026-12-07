@@ -603,8 +603,9 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
 html.embed body{ padding:6px 8px !important; }
 html.embed .ggp-nav-row, html.embed .title-row, html.embed .purpose-line, html.embed .web-note, html.embed .es-beta,
 html.embed .ggp-footer, html.embed .ggp-fab-wrap, html.embed .step:not(#stepOut), html.embed #stepOut .step-num, html.embed #stepOut h2,
-html.embed #btnPick, html.embed #editHint, html.embed #undoLine, html.embed #stepOut .seg, html.embed #paneEFB, html.embed #paneXP{ display:none !important; }
+html.embed .fine, html.embed #btnPick, html.embed #editHint, html.embed #undoLine, html.embed #stepOut .seg, html.embed #paneEFB, html.embed #paneXP{ display:none !important; }
 html.embed #stepOut:not([hidden]){ display:block; padding:0; background:none; border:0; box-shadow:none; }
+html.embed #stepOut:has(#map3d:not([hidden]) .v3-cau:not([hidden])) .embed-note{ display:none; }   /* the 3-D view shows its own Advisory only banner when it has visual approaches */
 html.embed .embed-note{ display:block; margin:0 0 6px; padding:5px 10px; border-radius:6px; background:var(--amber); color:#111; font-size:12.5px; }
 html.embed .map{ height:calc(100vh - 118px); min-height:260px; }
 html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }

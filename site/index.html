@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.21 (08-Dec-2026): on a computer (not iPhone/iPad/Android), Open in ForeFlight and Open in Garmin Pilot are dimmed and inert (Open in ForeFlight also on Android, where ForeFlight doesn't run); the "On a computer: download the ForeFlight pack (.zip) · download the KML" line moved to just below the two buttons (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.20 (07-Dec-2026): deep link and embed mode for Planning Emergency Airstrips' Preview pop-up (Wayne). ?afac=<permit file>&des=<designator>&name=<name> opens that airstrip (it is not remembered as the last airfield); &view=3d opens the 3-D view once the runway is built; &embed=1 shows only the preview map, its legend and the 3-D / 2-D button — no title, nav, steps, tabs, Edit runway ends, footer or Feedback button; app swipe and Cmd-[ / Cmd-] off; visual approaches on without the pop-up (an always-visible advisory line instead, nothing saved); the open counter is not hit. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.19 (04-Dec-2026): floating Feedback button at the bottom right, from the shared footer v1.18 (trialled here first on deploy preview #5) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.18 (04-Dec-2026): inside 0.5 NM, terrain more than 50 ft above the 3° path itself removes the visual approach for that end (same message, map marker, KML point and 3-D post as the main check), as v0.76 does from 0.5 NM out; up to 50 ft above keeps the line with the amber note (Wayne: PCH RWY 13, ridge 80 ft above the path 0.15 NM out, about 82 m right; checked ALA 60 ft, SQA, SBY, GLL, GRA, ISM 35, PCH 31 stay as they were). -->
@@ -129,6 +130,7 @@
   .linkbtn{ background:none; border:0; padding:0; color:var(--amber); font:inherit; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
   .linkbtn[disabled]{ opacity:.45; pointer-events:none; }
   .btn[disabled], .btn[aria-disabled="true"]{ opacity:.45; pointer-events:none; }
+  .btn.dev-off{ opacity:.45; pointer-events:none; cursor:default; }   /* v1.21: Open in ForeFlight / Garmin Pilot on a computer */
   .fine{ margin:10px 4px 0; font-size:11px; line-height:1.6; color:var(--text-muted); }
 
   /* results list */
@@ -621,7 +623,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.20</span>
+    <span class="ver mono">v1.21</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -721,6 +723,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
           <a class="btn primary" id="btnOpenFF" href="#" aria-disabled="true" data-es="Abrir en ForeFlight">Open in ForeFlight</a><!-- v0.28: plain KML link again while the content pack is debugged (USE_PACK) -->
           <button class="btn primary" id="btnOpenGP" type="button" data-es="Abrir en Garmin Pilot">Open in Garmin Pilot</button>
           </div>
+          <p class="dl-links" data-es="En una computadora: <button class=&quot;linkbtn&quot; id=&quot;btnPack&quot; type=&quot;button&quot;>descarga el paquete de ForeFlight (.zip)</button> · <button class=&quot;linkbtn&quot; id=&quot;btnDownload&quot; type=&quot;button&quot;>descarga el KML</button>, y mándalo al iPad por AirDrop o correo. <button class=&quot;linkbtn&quot; id=&quot;btnShare&quot; type=&quot;button&quot; hidden>Compartir KML…</button>">On a computer: <button class="linkbtn" id="btnPack" type="button">download the ForeFlight pack (.zip)</button> · <button class="linkbtn" id="btnDownload" type="button">download the KML</button>, then AirDrop or email it to the iPad. <button class="linkbtn" id="btnShare" type="button" hidden>Share KML…</button></p>
           <!-- v0.95: offline notes (Wayne: a pilot without a connection must not expect data that isn't on the device) -->
           <div class="bfy" data-es="<b>Antes de volar: esta app no funciona sin señal.</b> Solo lo que hayas instalado en ForeFlight o Garmin Pilot va contigo.
             <ul>
@@ -740,7 +743,6 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
           <div class="opts"><label><input type="checkbox" id="optVis"> <span data-es="Aproximaciones visuales (orientativas)">Visual approaches (advisory)</span></label><label id="visLenRow" hidden><span data-es="Largo del final">Final length</span> <input class="fld small" id="visLen" inputmode="decimal" value="5" style="width:56px" aria-label="Visual approach final length in nautical miles" data-es-aria-label="Largo del final de la aproximación visual en millas náuticas"> NM</label></div>
           <p class="vis-note" id="visNote" hidden data-es="<b>Solo orientativas</b> · para conciencia situacional · no aptas para navegación · <button class=&quot;linkbtn&quot; type=&quot;button&quot; id=&quot;visShow&quot;>precaución completa</button>"><b>Advisory only</b> · for situational awareness · not for navigation · <button class="linkbtn" type="button" id="visShow">full caution</button></p>
           <div id="visOut"></div>
-          <p class="dl-links" data-es="En una computadora: <button class=&quot;linkbtn&quot; id=&quot;btnPack&quot; type=&quot;button&quot;>descarga el paquete de ForeFlight (.zip)</button> · <button class=&quot;linkbtn&quot; id=&quot;btnDownload&quot; type=&quot;button&quot;>descarga el KML</button>, y mándalo al iPad por AirDrop o correo. <button class=&quot;linkbtn&quot; id=&quot;btnShare&quot; type=&quot;button&quot; hidden>Compartir KML…</button>">On a computer: <button class="linkbtn" id="btnPack" type="button">download the ForeFlight pack (.zip)</button> · <button class="linkbtn" id="btnDownload" type="button">download the KML</button>, then AirDrop or email it to the iPad. <button class="linkbtn" id="btnShare" type="button" hidden>Share KML…</button></p>
           <div class="status" id="outStatus" role="status" aria-live="polite"></div>
           <details class="manual">
             <summary data-es="Cómo funciona, fuentes y opciones">How this works, sources and options</summary>
@@ -3237,12 +3239,19 @@ b{ color:#f5a623; }
   $('q').addEventListener('search', onQuery);
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter'){ const li = $('results').querySelector('li'); if (li) li.click(); } });
   $('btnShare').addEventListener('click', share);
-  $('btnOpenGP').addEventListener('click', openViaLink);
+  $('btnOpenGP').addEventListener('click', () => { if (!$('btnOpenGP').classList.contains('dev-off')) openViaLink(); });
   $('btnPack').addEventListener('click', downloadPack);
   // v0.58: foreflight.com/content?downloadURL= only works where iOS hands it to the ForeFlight app (iPhone / iPad). Elsewhere the
   // browser opens it as a web page and ForeFlight's site answers 404 (a beta tester on a non-iOS device, 15-Nov-2026).
   const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // v1.21: on a computer both buttons are dimmed and inert (Wayne); the "On a computer" download line sits right under them.
+  // ForeFlight runs only on iPhone / iPad; Garmin Pilot also runs on Android, so its button stays live there.
+  const FF_OFF = !IOS, GP_OFF = !IOS && !/Android/i.test(navigator.userAgent);
+  [['btnOpenFF', FF_OFF], ['btnOpenGP', GP_OFF]].forEach(([id, off]) => { if (!off) return;
+    const b = $(id); b.classList.add('dev-off'); b.setAttribute('tabindex', '-1');
+    b.title = tx('Works on iPhone or iPad. On a computer, use the download links below.', 'Funciona en iPhone o iPad. En una computadora, usa los enlaces de descarga de abajo.'); });
   $('btnOpenFF').addEventListener('click', e => {
+    if (FF_OFF){ e.preventDefault(); return; }
     if ($('btnOpenFF').getAttribute('aria-disabled') === 'true' || !USE_PACK){ e.preventDefault(); if (!USE_PACK) openViaLink(); return; }
     if (!IOS){
       e.preventDefault();

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- Mexican Airstrips for your EFB and Sim v1.31 (09-Dec-2026): Peek label says "other drawn elements" (Wayne). -->
+<!-- Mexican Airstrips for your EFB and Sim v1.32 (09-Dec-2026): Fly the approach gets detailed aircraft at real size: a PA-28-181 Archer-style low wing and a 182S/T-style high wing (lofted fuselage, windows, cheatline, dihedral), flaps that come down in the pattern (10° abeam the threshold, middle notch on base, full on final; straight-in 10° then full at 3 NM), ailerons and elevator that move, nav lights, strobes, landing light, prop; Pilot view is now a 3-D cockpit (glareshield, panel with a live attitude display, windshield posts, side windows, the real wing in view) (Wayne). -->
+<!-- v1.31 (09-Dec-2026): Peek label says "other drawn elements" (Wayne). -->
 <!-- v1.30 (09-Dec-2026): the Peek eye button explains itself in a styled hover label that shows at once, on computers (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.29 (09-Dec-2026): runway-end edits get a multi-step Undo ("Undo (3)"), a "Reset runway ends" button next to Edit runway ends (back to OpenStreetMap's runway or the AFAC estimate; undoable), and a Peek eye button on the map (tap to hide the drawing, tap again to show; or press and hold) to see the satellite image under the runway line (Wayne, PPC). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.28 (09-Dec-2026): pattern terrain check on final: the 300 ft shrinks in step with the path (300 ft at the turn to final, 0 at the threshold) instead of v1.27's path height less 50 ft, which removed ordinary finals over gently rising ground (Wayne). -->
@@ -309,9 +310,6 @@
   .v3-fhud b{ color:#33d1ff; font-weight:600; } .v3-fhud .low{ color:#ffb000; } .v3-fhud .bad{ color:#ff5a4a; font-weight:700; }
   /* pilot's view: a glare shield, and the wing at the bottom (low wing) or top (high wing) corners */
   .v3-pit{ position:absolute; inset:0; z-index:1; pointer-events:none; }
-  .v3-pit::before{ content:''; position:absolute; left:-5%; right:-5%; bottom:0; height:22%; background:#1c2026; border-radius:50% 50% 0 0 / 34% 34% 0 0; box-shadow:0 -2px 0 #2a2f36; }
-  .v3-pit.low::after{ content:''; position:absolute; left:0; right:0; bottom:14%; height:9%; background:linear-gradient(100deg, #e9e9e6 0 9%, transparent 9.2% 90.8%, #e9e9e6 91% 100%); clip-path:polygon(0 30%, 10% 0, 10% 100%, 0 100%, 100% 100%, 90% 100%, 90% 0, 100% 30%); }
-  .v3-pit.high::after{ content:''; position:absolute; left:0; right:0; top:0; height:15%; background:linear-gradient(180deg, #d9d9d5, #bdbdb8); clip-path:polygon(0 0, 100% 0, 100% 55%, 82% 30%, 18% 30%, 0 55%); }
   .v3-hud{ position:absolute; right:10px; top:44px; font:600 12px 'IBM Plex Mono', monospace; color:#fff; text-shadow:0 0 3px #000, 0 0 3px #000; pointer-events:none; z-index:2; }
   /* v0.67: visual approaches */
   .vis-fix i{ position:absolute; left:1px; top:1px; width:10px; height:10px; background:#ffb000; border:1px solid #000; transform:rotate(45deg); }
@@ -678,7 +676,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.31</span>
+    <span class="ver mono">v1.32</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -2454,7 +2452,7 @@ ${visNearHtml(e)}
     $('map').hidden = in3d; $('map3d').hidden = !in3d; $('btnPick').hidden = in3d;
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
-      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.27'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.32'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

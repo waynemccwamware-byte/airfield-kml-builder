@@ -883,7 +883,7 @@
     function sndStep(s, dt){
       if (!SND.ctx) return; const c = SND.ctx, ct = c.currentTime, playing = F.on && F.play && SND.on;
       const rpm = rpmAt(F.t), p = Math.max(0, Math.min(1, (rpm - 800) / 1500)), f = rpm / 60 * 2 * (1 + (Math.random() - .5) * .004);
-      const tgt = playing ? .11 * (.4 + .6 * p) : 0;   // kept low overall
+      const tgt = playing ? .073 * (.4 + .6 * p) : 0;   // kept low overall (Wayne: 2/3 of the first level)
       SND.g += (tgt - SND.g) * (1 - Math.exp(-dt / (tgt > SND.g ? .8 : .15)));   // up over about 2 s, down quickly
       SND.master.gain.setTargetAtTime(SND.g, ct, .03);
       SND.o1.frequency.setTargetAtTime(f, ct, .05); SND.o2.frequency.setTargetAtTime(f / 2, ct, .05); SND.lfo.frequency.setTargetAtTime(f / 4, ct, .05);

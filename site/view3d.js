@@ -739,7 +739,7 @@
     // the attitude display: horizon turns with the bank, moves with the pitch; groundspeed and altitude boxes
     function drawPfd(U, s){
       const { ctx: x, tex } = U.pfd, W = 256, H = 192, ppd = 4.2;
-      x.save(); x.translate(W / 2, H / 2); x.rotate(s.bank); x.translate(0, deg(s.pitch) * ppd);
+      x.save(); x.translate(W / 2, H / 2); x.rotate(-s.bank);   // right bank: horizon rises to the right x.translate(0, deg(s.pitch) * ppd);
       x.fillStyle = '#2f73d0'; x.fillRect(-400, -600, 800, 600); x.fillStyle = '#8a5a2b'; x.fillRect(-400, 0, 800, 600);
       x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(-400, 0); x.lineTo(400, 0); x.stroke();
       x.lineWidth = 1.5; for (let p = -20; p <= 20; p += 5){ if (!p) continue; const w = p % 10 ? 12 : 26; x.beginPath(); x.moveTo(-w, -p * ppd); x.lineTo(w, -p * ppd); x.stroke(); }

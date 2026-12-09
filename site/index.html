@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.24 (09-Dec-2026): in the install steps and the amber "Before you fly" box, plain text is muted gray so the bold key words (white in the steps, amber in the box) stand out (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.23 (09-Dec-2026): short-form ForeFlight / Garmin Pilot install steps right under the Open buttons (full text stays in How this works, with a link to open it); the separate "Sent this airstrip before?" line dropped and the amber box's Finish-the-install bullet shortened, since the short form covers both (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.22 (08-Dec-2026): the empty status line under the ForeFlight tab collapses, so no extra space above "How this works, sources and options" (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.21 (08-Dec-2026): on a computer (not iPhone/iPad/Android), Open in ForeFlight and Open in Garmin Pilot are dimmed and inert (Open in ForeFlight also on Android, where ForeFlight doesn't run); the "On a computer: download the ForeFlight pack (.zip) · download the KML" line moved to just below the two buttons (Wayne). -->
@@ -126,10 +127,11 @@
   @media (prefers-reduced-motion:reduce){ .btn.nudge{ animation:none; box-shadow:0 0 0 2px rgba(245,166,35,0.35); } }
   .pane .dl-links{ margin-left:18px; }   /* v1.23: aside to the buttons; the steps below apply to both */
   ul.ins ul{ margin:3px 0 0 16px; padding:0; list-style:circle; }
-  ul.ins{ margin:8px 0 0 18px; padding:0; font-size:12.5px; line-height:1.45; color:var(--text); }
+  ul.ins{ margin:8px 0 0 18px; padding:0; font-size:12.5px; line-height:1.45; color:var(--text-muted); }
+  ul.ins b{ color:var(--text-primary); }   /* v1.24: bold key words white, the rest muted gray (Wayne) */
   ul.ins li{ margin:3px 0; } ul.ins li.more{ list-style:none; margin-left:-18px; color:var(--text-muted); font-size:12px; }
   .bfy{ margin:10px 0 0; padding:9px 12px; border:1px solid var(--amber-dim); border-left:3px solid var(--amber); border-radius:8px; background:rgba(245,166,35,.07); font-size:12.5px; line-height:1.45; }
-  .bfy > b{ color:var(--amber); }
+  .bfy{ color:var(--text-muted); } .bfy b{ color:var(--amber); }   /* v1.24: plain text gray, bold amber (Wayne) */
   .bfy ul{ margin:5px 0 0 18px; padding:0; }
   .bfy li{ margin:3px 0; }
   .dl-links{ font-size:12.5px; color:var(--text-muted); margin:8px 0 0; }
@@ -630,7 +632,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.23</span>
+    <span class="ver mono">v1.24</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>

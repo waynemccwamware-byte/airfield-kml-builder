@@ -15,6 +15,7 @@
    Terrain: Terrain Tiles on AWS via netlify/functions/terrain.js. Imagery: Esri World Imagery. three.js r128 + OrbitControls.
    v1.25 (09-Dec-2026, Wayne): Fly the approach — straight-in 5 / 3 / 1 NM or left / right pattern from the 45° entry, low- or
    high-wing aircraft, groundspeed 75 / 100 / 125 kt, playback 1× / 2× / 4×, chase / orbit / pilot views, readout (see flyStep).
+   v1.26 (09-Dec-2026): sharper finals: z16 imagery / z14 terrain patches along each extended centerline from 2.1 to about 5.2 NM.
    Advisory only: a picture, not for navigation.
    window.View3D.open(box, data) / close(). data = { a, b, labA, labB, widthM, rwys:[{poly, color}], aprons:[pts],
    taxi:[{pts, closed}], hangars:[pts], satZ, pattern, visuals, xp: null | { spot, ramp, objs:[{id, lat, lon, hdg, box}],
@@ -133,20 +134,21 @@
     // ---------- terrain rings ----------
     let EX = 1;
     const rings = [];   // { half, N, cell, H, mesh, lift }
-    const ringH = (r, x, z) => { const N = r.N, fi = (x + r.half) / (2 * r.half) * (N - 1), fj = (z + r.half) / (2 * r.half) * (N - 1);
+    const ringH = (r, x, z) => { if (r.off){ x -= r.off[0]; z -= r.off[1]; } const N = r.N, fi = (x + r.half) / (2 * r.half) * (N - 1), fj = (z + r.half) / (2 * r.half) * (N - 1);
       if (fi < 0 || fj < 0 || fi > N - 1 || fj > N - 1) return null;
       const i = Math.min(N - 2, Math.floor(fi)), j = Math.min(N - 2, Math.floor(fj)), u = fi - i, v = fj - j, H = r.H;
       return H[j*N+i]*(1-u)*(1-v) + H[j*N+i+1]*u*(1-v) + H[(j+1)*N+i]*(1-u)*v + H[(j+1)*N+i+1]*u*v; };
     const hAt = (x, z) => { for (let k = rings.length - 1; k >= 0; k--){ const v = ringH(rings[k], x, z); if (v != null) return v; } return 0; };
     const Y = h => h * EX;
     function addRing(spec, L){
-      const N = spec.N, half = spec.half, cell = 2 * half / (N - 1), parent = rings[rings.length - 1], blend = cell * 4;
+      const N = spec.N, half = spec.half, cell = 2 * half / (N - 1), parent = spec.off ? null : rings[rings.length - 1], blend = cell * 4, [ox, oz] = spec.off || [0, 0];
+      const under = spec.off ? (() => { const snap = rings.slice(); return (x, z) => { for (let k = snap.length - 1; k >= 0; k--){ const v = ringH(snap[k], x, z); if (v != null) return v; } return null; }; })() : null;
       const H = new Float32Array(N * N), pos = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2);
       const { tx0, ty0, tx1, ty1 } = L.I, spanX = tx1 - tx0 + 1, spanY = ty1 - ty0 + 1;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){
-        const x = -half + i * cell, z = -half + j * cell, k = j * N + i, ll = toLL(x, z);
+        const x = -half + i * cell + ox, z = -half + j * cell + oz, k = j * N + i, ll = toLL(x, z);
         let h = L.elevM(ll[0], ll[1]);
-        if (parent){ const e = half - Math.max(Math.abs(x), Math.abs(z)); if (e < blend){ const p = ringH(parent, x, z); if (p != null){ const w = e / blend; h = p * (1 - w) + h * w; } } }
+        if (parent || under){ const e = half - Math.max(Math.abs(x - ox), Math.abs(z - oz)); if (e < blend){ const p = parent ? ringH(parent, x, z) : under(x, z); if (p != null){ const w = e / blend; h = p * (1 - w) + h * w; } } }
         H[k] = h; pos[k*3] = x; pos[k*3+2] = z;
         const [mx, my2] = merc(ll[0], ll[1], spec.iz); uv[k*2] = (mx - tx0) / spanX; uv[k*2+1] = 1 - (my2 - ty0) / spanY;
       }
@@ -158,6 +160,7 @@
       r.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); r.mesh.receiveShadow = rings.length > 0;
       scene.add(r.mesh);
       if (parent){ parent.hole = half - 2 * parent.cell; setIndex(parent); }
+      else if (spec.off){ const q = rings[0]; (q.holes = q.holes || []).push([ox - half - .01, ox + half + .01, oz - half - .01, oz + half + .01]); setIndex(q); }   // v1.26: a patch cuts its (grid-aligned) hole in the base ring
       rings.push(r); relief(r);
     }
     function setIndex(r){   // skip the cells a finer ring covers
@@ -165,6 +168,7 @@
       for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++){
         const x0 = -r.half + i * r.cell, z0 = -r.half + j * r.cell;
         if (r.hole > 0 && x0 >= -r.hole && x0 + r.cell <= r.hole && z0 >= -r.hole && z0 + r.cell <= r.hole) continue;
+        if (r.holes && r.holes.some(h => x0 >= h[0] && x0 + r.cell <= h[1] && z0 >= h[2] && z0 + r.cell <= h[3])) continue;   // under a final-approach patch
         const a = j * N + i, b = a + 1, c = a + N, d = c + 1; idx.push(a, c, b, b, c, d);
       }
       r.g.setIndex(idx);
@@ -316,8 +320,17 @@
       mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
       V = (data.visuals || []).map(v => ({ ...v, p: toXZ(v.thr), dir: [Math.sin(rad(v.crs)), -Math.cos(rad(v.crs))] }));
     }
+    // v1.25: while flying, dashed lines are see-through rods whose thickness follows their distance from the camera (sized each frame in flyStep)
+    const rodGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1), rodMat = {};
+    function rods(p0, p1, on, off, color){
+      const mat = rodMat[color] || (rodMat[color] = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .5, depthWrite: false }));
+      const d = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), L = d.length(); d.normalize();
+      const qn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+      for (let t = 0; t < L; t += on + off){ const l = Math.min(on, L - t), c = new THREE.Vector3(p0[0], p0[1], p0[2]).addScaledVector(d, t + l / 2);
+        const m = new THREE.Mesh(rodGeo, mat); m.position.copy(c); m.quaternion.copy(qn); m.scale.set(2, l, 2); over.add(m); patDash.push(m); }
+    }
     function overlays(){
-      patDash = [];
+      patDash = []; for (const k in rodMat) delete rodMat[k];
       if (over){ scene.remove(over); over.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
       over = new THREE.Group(); scene.add(over);
       // ramps and taxiways (OpenStreetMap), then runways in their surface colors, edges and dashed centerline
@@ -348,25 +361,19 @@
         const lbl = data.pattern.tpaM != null ? data.pattern.label : `TPA ≈ ${fmt(r10(tpaM * FT))}' (${tx('terrain', 'terreno')})`;
         const y = Y(tpaM);
         if (!my.flying) data.pattern.legs.forEach(([p, q]) => { const P = toXZ(p), Q = toXZ(q); over.add(dashed([P[0], y, P[1]], [Q[0], y, Q[1]], 150, 100, 0x33d1ff, 9)); });
-        else {   // v1.25: while flying, each dash is a see-through rod whose thickness follows its distance from the camera (sized every frame)
-          const mat = new THREE.MeshBasicMaterial({ color: 0x33d1ff, transparent: true, opacity: .5, depthWrite: false }), geo = new THREE.CylinderGeometry(1, 1, 1, 8, 1);
-          data.pattern.legs.forEach(([p, q]) => { const P = toXZ(p), Q = toXZ(q), L = Math.hypot(Q[0] - P[0], Q[1] - P[1]), ux2 = (Q[0] - P[0]) / L, uz2 = (Q[1] - P[1]) / L;
-            const qn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(ux2, 0, uz2));
-            for (let t = 0; t < L; t += 250){ const l = Math.min(150, L - t), c = new THREE.Vector3(P[0] + ux2 * (t + l / 2), y, P[1] + uz2 * (t + l / 2));
-              const m = new THREE.Mesh(geo, mat); m.position.copy(c); m.quaternion.copy(qn); m.scale.set(2, l, 2); m.userData.l = l; over.add(m); patDash.push(m); } });
-        } 
+        else data.pattern.legs.forEach(([p, q]) => { const P = toXZ(p), Q = toXZ(q); rods([P[0], y, P[1]], [Q[0], y, Q[1]], 150, 100, 0x33d1ff); });   // v1.25: see-through while flying
         if (lbl && data.pattern.dot){ const D = toXZ(data.pattern.dot); over.add(label(lbl, '#ffffff', D[0], y + 40, D[1])); }
       }
       V.forEach(v => {
         if (v.len){
           const steps = Math.ceil(v.len * 20), path = [], cur = [];
           for (let k = 0; k <= steps; k++){ const d = v.len * k / steps, c = ptAt(v, d); path.push([c[0], Y(altM(v, d)), c[1]]); cur.push([c[0], Y(hAt(c[0], c[1])), c[1]]); }
-          over.add(dashed(path[0], path[path.length - 1], 400, 220, 0xffb000, 14));
+          if (my.flying) rods(path[0], path[path.length - 1], 400, 220, 0xffb000); else over.add(dashed(path[0], path[path.length - 1], 400, 220, 0xffb000, 14));
           const pts = []; for (let k = 0; k < steps; k++){ const a = path[k], b = path[k + 1], c = cur[k + 1], d = cur[k]; pts.push(...a, ...b, ...c, ...a, ...c, ...d); }
           const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
           over.add(new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0xffb000, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false })));
           v.marks.forEach(m => { const c = ptAt(v, m.d), y = Y(altM(v, m.d));
-            const o = new THREE.Mesh(new THREE.OctahedronGeometry(40), new THREE.MeshBasicMaterial({ color: 0xffb000 })); o.position.set(c[0], y, c[1]); over.add(o);
+            const o = new THREE.Mesh(new THREE.OctahedronGeometry(my.flying ? 12 : 40), new THREE.MeshBasicMaterial(my.flying ? { color: 0xffb000, transparent: true, opacity: .5, depthWrite: false } : { color: 0xffb000 })); o.position.set(c[0], y, c[1]); over.add(o);
             over.add(label(`${v.id} ${Number.isInteger(m.d) ? m.d : m.d.toFixed(1)}NM ${fmt(m.alt)}'`, '#ffb000', c[0], y, c[1])); });
         }
         // v0.78: a red post on the actual high point, labeled with the clearance; a thin red line from its top to the path
@@ -696,6 +703,17 @@
         sharp = tx(' · sharpening…', ' · afinando…');
         try { const L = await loadRing(C, spec); if (!my.alive) return; addRing(spec, L); overlays(); }   // the camera stays where the pilot put it
         catch (e){ break; }   // keep what's loaded
+      }
+      // v1.26 (Wayne, ALA): the finals beyond the middle ring (2.1 NM) out to about 5.2 NM get finer detail (z16 imagery, about 2 m/pixel;
+      // z14 terrain): two 3 km squares along each extended centerline, so a flown 3 or 5 NM final isn't over the 33 m/pixel base ring
+      // Each square is 7 base-ring cells either side of a base-ring grid node, so the hole it cuts in the base ring is exact; the first
+      // starts where the middle ring (3.9 km from the runway midpoint) ends.
+      const R0 = rings[0], h7 = 7 * R0.cell, snap = v => Math.round((v + R0.half) / R0.cell) * R0.cell - R0.half;
+      for (const d of [[-ux, -uz], [ux, uz]]) for (const k of [0, 1]){
+        if (!my.alive) return;
+        const dm = RINGS[1].half + h7 + k * 2 * h7, off = [snap(mid[0] + d[0] * dm), snap(mid[1] + d[1] * dm)], spec = { half: h7, N: 151, tz: 14, iz: 16, lift: .9, off };
+        try { const L = await loadRing(toLL(off[0], off[1]), spec); if (!my.alive) return; addRing(spec, L); overlays(); }
+        catch (e){}
       }
       sharp = '';
     })();

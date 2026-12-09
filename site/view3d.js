@@ -721,9 +721,7 @@
           cock.add(rod([sx * (B.w - .04), B.glY + .02, B.glZ + .02], [sx * (B.w - .08), B.wsTop[1] - .02, B.wsTop[0]], .03, frame));   // windshield posts
           box(.035, B.roof - B.sill, .05, sx * (B.w - .01), (B.roof + B.sill) / 2, B.wsTop[0] + .04, frame);   // door's front frame
           for (const pz of B.posts) box(.05, B.winTop - B.sill + .02, .08, sx * B.w, (B.winTop + B.sill) / 2, pz, frame);
-          // a control yoke in front of each seat
-          const yx = sx * .28, yz = zp + .16, yy = B.glY - .3;
-          box(.3, .035, .035, yx, yy, yz, dk); box(.035, .09, .035, yx - .135, yy + .04, yz, dk); box(.035, .09, .035, yx + .135, yy + .04, yz, dk); box(.04, .04, .18, yx, yy - .02, yz - .09, dk); }
+          }   // no yokes: they wouldn't move (Wayne)
         // panel screens: a live attitude display in front of the pilot, a simple map display beside it
         const scr = (x, w, h) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192; const tex = new THREE.CanvasTexture(cv);
           const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, B.glY - .15, zp + .055); cock.add(m); return { cv, ctx: cv.getContext('2d'), tex }; };

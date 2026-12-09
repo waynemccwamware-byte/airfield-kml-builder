@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.23 (09-Dec-2026): short-form ForeFlight / Garmin Pilot install steps right under the Open buttons (full text stays in How this works, with a link to open it); the separate "Sent this airstrip before?" line dropped and the amber box's Finish-the-install bullet shortened, since the short form covers both (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.22 (08-Dec-2026): the empty status line under the ForeFlight tab collapses, so no extra space above "How this works, sources and options" (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.21 (08-Dec-2026): on a computer (not iPhone/iPad/Android), Open in ForeFlight and Open in Garmin Pilot are dimmed and inert (Open in ForeFlight also on Android, where ForeFlight doesn't run); the "On a computer: download the ForeFlight pack (.zip) · download the KML" line moved to just below the two buttons (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.20 (07-Dec-2026): deep link and embed mode for Planning Emergency Airstrips' Preview pop-up (Wayne). ?afac=<permit file>&des=<designator>&name=<name> opens that airstrip (it is not remembered as the last airfield); &view=3d opens the 3-D view once the runway is built; &embed=1 shows only the preview map, its legend and the 3-D / 2-D button — no title, nav, steps, tabs, Edit runway ends, footer or Feedback button; app swipe and Cmd-[ / Cmd-] off; visual approaches on without the pop-up (an always-visible advisory line instead, nothing saved); the open counter is not hit. -->
@@ -123,6 +124,10 @@
   .btn.nudge{ color:var(--amber); border-color:var(--amber); background:rgba(245,166,35,0.16); animation:nudge 1.4s ease-in-out infinite; }
   @keyframes nudge{ 0%,100%{ box-shadow:0 0 0 0 rgba(245,166,35,0); } 50%{ box-shadow:0 0 0 4px rgba(245,166,35,0.35); } }
   @media (prefers-reduced-motion:reduce){ .btn.nudge{ animation:none; box-shadow:0 0 0 2px rgba(245,166,35,0.35); } }
+  .pane .dl-links{ margin-left:18px; }   /* v1.23: aside to the buttons; the steps below apply to both */
+  ul.ins ul{ margin:3px 0 0 16px; padding:0; list-style:circle; }
+  ul.ins{ margin:8px 0 0 18px; padding:0; font-size:12.5px; line-height:1.45; color:var(--text); }
+  ul.ins li{ margin:3px 0; } ul.ins li.more{ list-style:none; margin-left:-18px; color:var(--text-muted); font-size:12px; }
   .bfy{ margin:10px 0 0; padding:9px 12px; border:1px solid var(--amber-dim); border-left:3px solid var(--amber); border-radius:8px; background:rgba(245,166,35,.07); font-size:12.5px; line-height:1.45; }
   .bfy > b{ color:var(--amber); }
   .bfy ul{ margin:5px 0 0 18px; padding:0; }
@@ -625,7 +630,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.22</span>
+    <span class="ver mono">v1.23</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -726,27 +731,35 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
           <button class="btn primary" id="btnOpenGP" type="button" data-es="Abrir en Garmin Pilot">Open in Garmin Pilot</button>
           </div>
           <p class="dl-links" data-es="En una computadora: <button class=&quot;linkbtn&quot; id=&quot;btnPack&quot; type=&quot;button&quot;>descarga el paquete de ForeFlight (.zip)</button> · <button class=&quot;linkbtn&quot; id=&quot;btnDownload&quot; type=&quot;button&quot;>descarga el KML</button>, y mándalo al iPad por AirDrop o correo. <button class=&quot;linkbtn&quot; id=&quot;btnShare&quot; type=&quot;button&quot; hidden>Compartir KML…</button>">On a computer: <button class="linkbtn" id="btnPack" type="button">download the ForeFlight pack (.zip)</button> · <button class="linkbtn" id="btnDownload" type="button">download the KML</button>, then AirDrop or email it to the iPad. <button class="linkbtn" id="btnShare" type="button" hidden>Share KML…</button></p>
+          <!-- v1.23: short-form install steps right under the buttons; full text stays in How this works (Wayne) -->
+          <ul class="ins" data-es="<li><b>ForeFlight:</b> ya enviado (o por AirDrop), ve a <b>More → Custom Content</b>, toca el paquete y luego <b>Install</b>. En Maps aparecen dos interruptores de capa, <b class=&quot;wpNameIns&quot;>SQA_AFAC</b> Airfield y <b class=&quot;wpNameIns&quot;>SQA_AFAC</b> Waypoint; puedes escribir <b class=&quot;wpNameIns&quot;>SQA_AFAC</b> en un plan de vuelo con o sin la capa activada. Toca el waypoint para ver el registro de la AFAC.
+              <ul><li><b>¿Lo mandas otra vez?</b> Quita <b class=&quot;wpNameIns&quot;>SQA_AFAC</b> de cualquier plan de vuelo activo, borra el paquete anterior y cierra y vuelve a abrir ForeFlight. Si no, ForeFlight instala una segunda copia.</li></ul></li>
+            <li><b>Garmin Pilot:</b> toca Compartir → <b>Copy to Garmin Pilot</b>, luego actívalo en <b>Map → Overlays → KML</b>.</li>
+            <li class=&quot;more&quot;>Detalles, suscripciones y solución de problemas: <button class=&quot;linkbtn&quot; type=&quot;button&quot; data-open-manual>Cómo funciona ▸</button></li>">
+            <li><b>ForeFlight:</b> once it's sent (or AirDropped), go to <b>More → Custom Content</b>, tap the pack, then <b>Install</b>. Maps then shows two layer toggles, <b class="wpNameIns">SQA_AFAC</b> Airfield and <b class="wpNameIns">SQA_AFAC</b> Waypoint; you can type <b class="wpNameIns">SQA_AFAC</b> into a flight plan with or without the layer on. Tap the waypoint for the AFAC record.
+              <ul><li><b>Sending it again?</b> Take <b class="wpNameIns">SQA_AFAC</b> out of any active flight plan, delete the old pack, then close and reopen ForeFlight. Otherwise ForeFlight installs a second copy.</li></ul></li>
+            <li><b>Garmin Pilot:</b> tap Share → <b>Copy to Garmin Pilot</b>, then turn it on under <b>Map → Overlays → KML</b>.</li>
+            <li class="more">Details, subscriptions and troubleshooting: <button class="linkbtn" type="button" data-open-manual>How this works ▸</button></li></ul>
           <!-- v0.95: offline notes (Wayne: a pilot without a connection must not expect data that isn't on the device) -->
           <div class="bfy" data-es="<b>Antes de volar: esta app no funciona sin señal.</b> Solo lo que hayas instalado en ForeFlight o Garmin Pilot va contigo.
             <ul>
-              <li><b>Termina la instalación:</b> ForeFlight solo pone el paquete en cola. Ve a More → Custom Content y toca Install. (Garmin Pilot: activa el KML en Map, Overlays, KML.)</li>
+              <li><b>Termina la instalación</b> (pasos arriba) antes de salir.</li>
               <li><b>Pruébalo sin conexión:</b> activa el modo avión, abre Maps y revisa las capas y el registro del waypoint <b class=&quot;wpNameIns&quot;>SQA_AFAC</b>.</li>
               <li><b>Es una foto del día en que lo mandas.</b> Los permisos y la lista de la AFAC cambian. Vuelve a mandarlo antes de cada viaje.</li>
               <li><b>Descarga los mapas de ForeFlight</b> (y las imágenes de satélite, si las usas) de la zona. Si no, estas capas se dibujan sobre un mapa vacío.</li>
             </ul>"><b>Before you fly — this app won't work without a signal.</b> Only what you've installed in ForeFlight or Garmin Pilot goes with you.
             <ul>
-              <li><b>Finish the install:</b> ForeFlight only queues the pack. Go to More → Custom Content and tap Install. (Garmin Pilot: turn the KML on under Map, Overlays, KML.)</li>
+              <li><b>Finish the install</b> (steps above) before you leave.</li>
               <li><b>Test it offline:</b> turn on airplane mode, open Maps, and check the layers and the <b class="wpNameIns">SQA_AFAC</b> waypoint's record.</li>
               <li><b>It's a snapshot as of the day you send it.</b> Permits and AFAC's list change. Send it again before each trip.</li>
               <li><b>Download ForeFlight's own maps</b> (and satellite imagery, if you use it) for the area. Otherwise these layers draw over a blank map.</li>
             </ul></div>
-          <p class="hint" style="margin-top:6px" data-es="¿Ya mandaste esta pista a ForeFlight? Primero borra en ForeFlight el paquete anterior <b class=&quot;wpNameIns&quot;>SQA_AFAC</b> (y quita su waypoint de cualquier plan de vuelo activo), luego cierra y vuelve a abrir ForeFlight. ForeFlight no reemplaza un paquete con el mismo nombre: instala una segunda copia junto a la anterior.">Sent this airstrip to ForeFlight before? Delete the old <b class="wpNameIns">SQA_AFAC</b> pack in ForeFlight first (and take its waypoint out of any active flight plan), then close and reopen ForeFlight. ForeFlight doesn't replace a pack of the same name: it installs a second copy beside the old one.</p>
           <div class="opts"><label><input type="checkbox" id="optPat" checked> <span data-es="Circuitos de tránsito (punteados)">Traffic patterns (dashed)</span></label><label><span data-es="Ancho del circuito">Pattern width</span> <input class="fld small" id="patW" inputmode="decimal" value="0.5" style="width:60px" aria-label="Pattern width in nautical miles" data-es-aria-label="Ancho del circuito en millas náuticas"> NM</label></div>
           <div class="opts"><label><input type="checkbox" id="optVis"> <span data-es="Aproximaciones visuales (orientativas)">Visual approaches (advisory)</span></label><label id="visLenRow" hidden><span data-es="Largo del final">Final length</span> <input class="fld small" id="visLen" inputmode="decimal" value="5" style="width:56px" aria-label="Visual approach final length in nautical miles" data-es-aria-label="Largo del final de la aproximación visual en millas náuticas"> NM</label></div>
           <p class="vis-note" id="visNote" hidden data-es="<b>Solo orientativas</b> · para conciencia situacional · no aptas para navegación · <button class=&quot;linkbtn&quot; type=&quot;button&quot; id=&quot;visShow&quot;>precaución completa</button>"><b>Advisory only</b> · for situational awareness · not for navigation · <button class="linkbtn" type="button" id="visShow">full caution</button></p>
           <div id="visOut"></div>
           <div class="status" id="outStatus" role="status" aria-live="polite"></div>
-          <details class="manual">
+          <details class="manual" id="efbManual">
             <summary data-es="Cómo funciona, fuentes y opciones">How this works, sources and options</summary>
             <p class="hint" data-es="Esto es lo que dibujará el KML. Haz zoom y desplázate, y cambia entre Satellite, Map y Topo (arriba a la derecha) para revisar las formas contra el terreno antes de mandarlo. Los colores siguen la superficie de la pista: asfalto negro, concreto gris, terracería café, grava beige, pasto verde. La plataforma y las calles de rodaje van un tono más claro, y el recuadro del aeródromo más claro aún.">This is what the KML will draw. Zoom and pan, and switch between Satellite, Map and Topo (top right) to check the shapes against the ground before sending. Colors follow the runway surface: asphalt black, concrete gray, dirt brown, gravel tan, grass green. The ramp and taxiways are a shade lighter, and the airfield box lighter still.</p>
             <p class="hint" style="margin-top:6px" data-es="Úsalo cuando OpenStreetMap no tenga pista para esta pista, o cuando su pista no coincida con la pista en la vista de satélite. Toca &quot;Editar extremos de pista&quot; para cambiarlos: arrastra cualquiera de los extremos ámbar, o toca el mapa dos veces para colocar ambos de nuevo, y toca Listo (si no, los extremos quedan bloqueados, así que desplazar el mapa no los mueve; aparece un Deshacer tras cualquier cambio). Tu línea reemplaza la pista de OpenStreetMap; la plataforma y las calles de rodaje se quedan. Para deshacerlo, usa &quot;Volver a OpenStreetMap&quot; en el paso 3. Si la pista dibujada ya está sobre la pista real, no necesitas esto.">Use this when OpenStreetMap has no runway for this airstrip, or when its runway doesn't line up with the airstrip on the satellite view. Tap "Edit runway ends" to change them: drag either amber end, or tap the map twice to place both ends fresh, then tap Done (the ends stay locked otherwise, so panning can't move them; an Undo appears after any change). Your line replaces OpenStreetMap's runway; any ramp and taxiways stay. To undo it, use "Back to OpenStreetMap" in step 3. If the drawn runway already sits on the airstrip, you don't need this.</p>
@@ -3487,7 +3500,14 @@ b{ color:#f5a623; }
   }
 })();
 </script>
-<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-nav.js" defer></script>
+<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-nav.js" defer>
+// v1.23: "How this works ▸" link in the short-form install steps opens the full text
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-open-manual]')) return;
+  const d = document.getElementById('efbManual'); if (!d) return;
+  d.open = true; d.scrollIntoView({ behavior:'smooth', block:'start' });
+});
+</script>
 <!-- GGP-FOOTER-JS END -->
 </body>
 </html>

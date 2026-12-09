@@ -486,7 +486,7 @@
         const k = +FP.kind * NM; pts = [at(-k), at(0), at(xTD), at(xStop)]; ph = ['final', 'flare', 'rollout'];
       } else {
         const W = (data.patW || .5) * NM, sgn = FP.kind === 'L' ? 1 : -1, n = [d[1] * sgn, -d[0] * sgn];   // left of the landing direction: (uz, -ux)
-        const M = at(RL / 2, n, W), c45 = Math.SQRT1_2, e = [-d[0] * c45 - n[0] * c45, -d[1] * c45 - n[1] * c45], L45 = r * Math.tan(rad(22.5)) + v * 5,   /* the 45° leg starts about 5 s before the roll into the downwind turn (Wayne) */ Fd = W;   // base one pattern width past the threshold, on the drawn (cyan) pattern legs (Wayne: the flight overshot them)
+        const M = at(RL / 2, n, W), c45 = Math.SQRT1_2, e = [-d[0] * c45 - n[0] * c45, -d[1] * c45 - n[1] * c45], L45 = r * Math.tan(rad(22.5)) + v * 5,   /* the 45° leg starts about 5 s before the roll into the downwind turn (Wayne) */ Fd = Math.max(W, NM);   // base 1 NM past the threshold (or one pattern width, if wider), on the drawn (cyan) pattern legs
         const E0 = [M[0] - e[0] * L45, M[1] - e[1] * L45];
         pts = [E0, M, at(-Fd, n, W), at(-Fd), at(0), at(xTD), at(xStop)]; ph = ['entry', 'downwind', 'base', 'final', 'flare', 'rollout'];
         sAbeamPt = at(0, n, W);
@@ -496,7 +496,7 @@
       const near = (Q, from = 0) => { let b = from, bd = 1e12; for (let i = from; i < P.length; i++){ const dd = Math.hypot(P[i].x - Q[0], P[i].z - Q[1]); if (dd < bd){ bd = dd; b = i; } } return b; };
       const iTurn = P.findIndex(p => p.ph === 'final'), sTurn = !straight && iTurn > 0 ? P[iTurn].s : 0;   // where the turn from base to final begins
       const iT = near(T), sT = P[iT].s, iTD = near(at(xTD), iT), sTD = P[iTD].s, sAb = sAbeamPt ? P[near(sAbeamPt)].s : 0;
-      const tch = 50 / FT, hermite = x => { const u = Math.max(0, Math.min(1, x / xTD)), m0 = -TAN3 * xTD; return (2*u**3 - 3*u**2 + 1) * tch + (u**3 - 2*u**2 + u) * m0; };
+      const hTD = hAt(at(xTD)[0], at(xTD)[1]), tch = 50 / FT, hermite = x => { const u = Math.max(0, Math.min(1, x / xTD)), m0 = -TAN3 * xTD; return (2*u**3 - 3*u**2 + 1) * tch + (u**3 - 2*u**2 + u) * m0; };
       P.forEach(p => {
         const toThr = sT - p.s, gnd = hAt(p.x, p.z);
         if (p.s <= sT){
@@ -507,7 +507,7 @@
           // (the 500 ft and the crossing height are above the runway as drawn, the terrain model's threshold height)
           else { const h500 = thrH + 500 / FT;
             p.alt = p.s <= sAb ? tpaM : p.s <= sTurn ? tpaM + (h500 - tpaM) * (p.s - sAb) / Math.max(1, sTurn - sAb) : h500 + (thrH + tch - h500) * (p.s - sTurn) / Math.max(1, sT - sTurn); }
-        } else if (p.s <= sTD) p.alt = gnd + hermite(p.s - sT);
+        } else if (p.s <= sTD){ const u = (p.s - sT) / Math.max(1, sTD - sT); p.alt = thrH + (hTD - thrH) * u + hermite(p.s - sT); }   // flare over a straight line threshold → touchdown (no terrain-model bumps)
         else p.alt = gnd;
         p.gnd = gnd; p.toThr = toThr;
       });
@@ -524,7 +524,9 @@
       const win = Math.max(2, Math.round(v * 1.0 / 5));
       P.forEach((p, i) => { let s = 0, c = 0; for (let k = i - win; k <= i + win; k++){ if (k >= 0 && k < P.length){ s += P[k].bank0; c++; } } p.bank = s / c; });
       P.forEach((p, i) => { const q = P[Math.min(P.length - 1, i + 1)], o = P[Math.max(0, i - 1)], ds = Math.max(.1, q.s - o.s), dtt = Math.max(.01, q.t - o.t);
-        p.gam = Math.atan2(q.alt - o.alt, ds); p.vs = (q.alt - o.alt) / dtt * FT * 60;
+        p.gam = Math.atan2(q.alt - o.alt, ds);
+        let j0 = i, j1 = i; while (j0 > 0 && p.t - P[j0].t < 1) j0--; while (j1 < P.length - 1 && P[j1].t - p.t < 1) j1++;
+        p.vs = p.ph === 'rollout' ? 0 : (P[j1].alt - P[j0].alt) / Math.max(.05, P[j1].t - P[j0].t) * FT * 60;   // averaged over about 2 s
         const fl = p.s > sT && p.s <= sTD ? (p.s - sT) / Math.max(1, sTD - sT) : 0;
         p.pitch = p.s > sTD ? rad(1) : p.gam + rad(2 + 5 * fl); });
       const name = straight ? (ES ? `final de ${FP.kind} NM` : `${FP.kind} NM final`) : (FP.kind === 'L' ? tx('left traffic', 'tránsito por la izquierda') : tx('right traffic', 'tránsito por la derecha'));

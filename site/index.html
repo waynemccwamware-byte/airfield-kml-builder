@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.35 (09-Dec-2026), via Netlify preview: the obstacle note folds — one summary line (count within 10 NM · limited Mexico coverage) with the amber chevron, folded by default; the full text and disclaimer inside (Wayne). -->
+<!-- Mexican Airstrips for your EFB and Sim v1.34 (09-Dec-2026), via Netlify preview: 3-D view, Fly the approach and Edit runway ends buttons right under the map, above the legend and obstacle note (Wayne). -->
+<!-- Mexican Airstrips for your EFB and Sim v1.33 (09-Dec-2026), via Netlify preview: FAA obstacles — site/data/mx-obstacles.json (FAA Daily Digital Obstacle File, rows with country MX, refreshed weekly by .github/workflows/faa-obstacles.yml running tools/dof/build_obstacles.py); obstacles within 10 NM of the runway midpoint on the 2-D map (chart-style symbol, MSL with AGL in parentheses, details on hover) and as red/white striped towers in the 3-D view; legend item and an EN/ES note under the map with the count, the highest, the data date and the limited-coverage disclaimer (Wayne). Numbered v1.33 because v1.32 (detailed aircraft) is on its own branch. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.32 (09-Dec-2026): Fly the approach gets detailed aircraft at real size: a PA-28-181 Archer-style low wing and a 182S/T-style high wing (lofted fuselage, windows, cheatline, dihedral), flaps that come down in the pattern (10° abeam the threshold, middle notch on base, full on final; straight-in 10° then full at 3 NM), ailerons and elevator that move, nav lights, strobes, landing light, prop; Pilot view is now a 3-D cockpit (glareshield, panel with a live attitude display, windshield posts, side windows, the real wing in view) (Wayne). -->
 <!-- v1.31 (09-Dec-2026): Peek label says "other drawn elements" (Wayne). -->
 <!-- v1.30 (09-Dec-2026): the Peek eye button explains itself in a styled hover label that shows at once, on computers (Wayne). -->
@@ -360,6 +363,19 @@
   #xpFloat .opts{ margin:0; }
   .legend{ display:flex; flex-wrap:wrap; gap:6px 14px; font-size:11.5px; color:var(--text-muted); margin-top:6px; }
   .legend i{ display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:5px; vertical-align:-2px; border:1px solid #fff3; }
+  /* v1.33: FAA obstacles (chart-style symbol, MSL with AGL in parentheses) */
+  .obs-mk{ display:flex; align-items:flex-end; gap:2px; white-space:nowrap; pointer-events:auto; }
+  .obs-mk svg{ flex:none; filter:drop-shadow(0 0 1.5px #000); }
+  .obs-mk b{ font:600 10.5px/1.2 'IBM Plex Mono', monospace; color:#fff; background:rgba(16,20,26,.78); border-radius:3px; padding:0 3px; }
+  .legend .obs-sym{ display:inline-block; vertical-align:-2px; margin-right:5px; }
+  .obs-note{ margin:6px 0 0; font-size:11.5px; color:var(--text-muted); }
+  .obs-note b{ color:var(--amber); }
+  /* v1.35: obstacle note folds (amber chevron, App Conventions collapsible style) */
+  .obs-note details summary{ cursor:pointer; list-style:none; }
+  .obs-note details summary::-webkit-details-marker{ display:none; }
+  .obs-note .chev{ display:inline-block; color:var(--amber); font-size:11px; margin-right:5px; transition:transform .15s; }
+  .obs-note details:not([open]) .chev{ transform:rotate(-90deg); }
+  .obs-note details > div{ margin-top:4px; }
   .credits{ font-size:11.5px; color:var(--text-muted); line-height:1.6; margin:0; padding-left:18px; }
   .credits li{ margin:2px 0; }
 
@@ -676,7 +692,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.32</span>
+    <span class="ver mono">v1.35</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -764,11 +780,12 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         <h2 data-es="Vista previa; luego mándalo a tu EFB o simulador">Preview, then send to your EFB or sim</h2>
         <p class="embed-note" data-es="<b>Solo orientativo</b> · para conciencia situacional · no apto para navegación. Pista, circuito y aproximaciones visuales calculados con datos de la AFAC, OpenStreetMap y un modelo de terreno."><b>Advisory only</b> · for situational awareness · not for navigation. Runway, pattern and visual approaches worked out from AFAC, OpenStreetMap and a terrain model.</p>
         <div class="map" id="map" role="region" aria-label="Preview map of the airfield KML" data-es-aria-label="Mapa de vista previa del KML del aeródromo"></div>
-        <div class="legend" id="legend"></div>
         <div class="map3d" id="map3d" hidden role="region" aria-label="3-D view of the airstrip"></div>
         <div class="actions"><button class="btn primary" id="btn3d" type="button" data-es="Vista 3-D">3-D view</button><button class="btn primary" id="btnFly" type="button" data-es="Volar la aproximación">Fly the approach</button><button class="btn" id="btnPick" type="button" data-es="Editar extremos de pista">Edit runway ends</button><button class="btn" id="btnResetEnds" type="button" hidden data-es="Restablecer extremos">Reset runway ends</button></div>
         <p class="hint" id="editHint" hidden data-es="Arrastra un extremo para ajustarlo, o toca el mapa dos veces para colocar ambos extremos de nuevo. Toca Listo al terminar.">Drag an end to adjust it, or tap the map twice to place both ends fresh. Tap Done when finished.</p>
         <p class="status" id="undoLine" hidden></p>
+        <div class="legend" id="legend"></div>
+        <p class="obs-note" id="obsNote" hidden></p>
         <div class="seg" role="tablist" aria-label="Where to send it" data-es-aria-label="A dónde mandarlo"><button type="button" role="tab" data-pane="paneEFB" class="on" aria-selected="true">ForeFlight / Garmin Pilot</button><button type="button" role="tab" data-pane="paneXP" aria-selected="false">X-Plane</button></div>
 
         <div class="pane" id="paneEFB" role="tabpanel">
@@ -1941,7 +1958,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }
 
   function draw(){
-    if (!geo){ drawPointOnly(); return; }
+    if (!geo){ if ($('obsNote')) $('obsNote').hidden = true; drawPointOnly(); return; }
     setOut(true);
     const Ly = layers(), pr = geo.prim, b = brg(pr.a, pr.b);
     $('btnResetEnds').hidden = !manualEnds || EMBED;   // v1.29
@@ -1980,6 +1997,10 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         if (e.warn) L.circleMarker(e.warn.p, { radius:7, color:'#e0705f', weight:3, fillColor:'#e0705f', fillOpacity:.5 }).bindTooltip(e.warn.c <= 0 ? (ES ? `Terreno ${Math.round(-e.warn.c / 10) * 10} ft por encima de la trayectoria de 3° de la RWY ${esc(e.id)}, a ${e.warn.d} NM: sin aproximación visual` : `Terrain ${Math.round(-e.warn.c / 10) * 10} ft above the RWY ${esc(e.id)} 3° path, ${e.warn.d} NM out: no visual approach`) : (ES ? `Terreno a menos de ${Math.round(e.warn.c / 10) * 10} ft debajo de la trayectoria de la RWY ${esc(e.id)}, a ${e.warn.d} NM` : `Terrain within ${Math.round(e.warn.c / 10) * 10} ft below the RWY ${esc(e.id)} path, ${e.warn.d} NM out`)).addTo(overlay);
         e.marks.forEach(f => L.marker(f.p, { icon:L.divIcon({ className:'vis-fix', html:`<i></i><b>${esc(visFixName(e, f))}</b>`, iconSize:[12, 12], iconAnchor:[6, 6] }) }).bindTooltip((ES ? `${esc(visFixName(e, f))} MSL (${f.above.toLocaleString('en-US')} ft sobre el umbral)<br><b>Solo orientativa</b>` : `${esc(visFixName(e, f))} MSL (${f.above.toLocaleString()} ft above the threshold)<br><b>Advisory only</b>`)).addTo(overlay));
       });
+      // v1.33: FAA obstacles within 10 NM (both tabs), chart-style symbol labeled MSL (AGL)
+      { const L1 = obsNear(); if (!OBS) loadObs();
+        L1.forEach(o => L.marker([o.lat, o.lon], { keyboard:false, icon:L.divIcon({ className:'obs-mk', html:OBS_SVG() + `<b>${esc(obsLbl(o))}</b>`, iconSize:[90, 15], iconAnchor:[6, 14] }) }).bindTooltip(obsTip(o)).addTo(overlay));
+        if ($('obsNote')){ const h = obsNoteHtml(L1); $('obsNote').innerHTML = h; $('obsNote').hidden = !h; const d = $('obsNote').querySelector('details'); if (d) d.addEventListener('toggle', () => { obsOpen = d.open; }); } }
       // v0.18: drag either end to move it (turns the runway into your own ends)
       [['a', pr.a], ['b', pr.b]].forEach(([k, p]) => {
         // v0.75: ends move only in "Edit runway ends" mode (Wayne: a pan on the iPhone had dragged ALA's ends without his noticing)
@@ -2002,7 +2023,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
       const key = (rec.des || '') + rec.name;
       if (fitFor !== key){ fitFor = key; map.fitBounds(L.latLngBounds(fitPts(Ly)), { padding:[24, 24], maxZoom:17 }); }
     }
-    $('legend').innerHTML = `<span><i style="background:${Ly.C.rwy}"></i>${tx('Runway', 'Pista')} (${Ly.C.label})</span><span><i style="background:${Ly.C.ramp}"></i>${tx('Ramp / taxiways', 'Plataforma / rodajes')}</span>${Ly.box ? `<span><i style="background:${Ly.C.box};opacity:.6"></i>${tx('Airfield box', 'Recuadro del aeródromo')} (+${Ly.margin} m)</span>` : ''}<span><i style="background:transparent;border:2px solid #3fa7a0;border-radius:50%"></i>${tx('AFAC point', 'Punto de la AFAC')}</span><span><b style="color:#7fd6ee;margin-right:5px">+</b>${tx('ForeFlight waypoint (runway midpoint)', 'Waypoint de ForeFlight (mitad de la pista)')}</span>${$('paneXP').hidden && patterns().length ? `<span><i style="background:transparent;border-top:2px dashed ${PAT_COLOR};height:0;margin-top:6px"></i>${tx('Traffic patterns (downwind)', 'Circuitos de tránsito (a favor del viento)')}</span>` : ''}${$('paneXP').hidden && visReady() ? `<span><i style="background:transparent;border-top:3px dashed ${VIS_COLOR};height:0;margin-top:6px"></i>${tx('Visual approaches (advisory)', 'Aproximaciones visuales (orientativas)')}</span>` : ''}<span id="legXp" style="display:contents"></span>`;
+    $('legend').innerHTML = `<span><i style="background:${Ly.C.rwy}"></i>${tx('Runway', 'Pista')} (${Ly.C.label})</span><span><i style="background:${Ly.C.ramp}"></i>${tx('Ramp / taxiways', 'Plataforma / rodajes')}</span>${Ly.box ? `<span><i style="background:${Ly.C.box};opacity:.6"></i>${tx('Airfield box', 'Recuadro del aeródromo')} (+${Ly.margin} m)</span>` : ''}<span><i style="background:transparent;border:2px solid #3fa7a0;border-radius:50%"></i>${tx('AFAC point', 'Punto de la AFAC')}</span><span><b style="color:#7fd6ee;margin-right:5px">+</b>${tx('ForeFlight waypoint (runway midpoint)', 'Waypoint de ForeFlight (mitad de la pista)')}</span>${$('paneXP').hidden && patterns().length ? `<span><i style="background:transparent;border-top:2px dashed ${PAT_COLOR};height:0;margin-top:6px"></i>${tx('Traffic patterns (downwind)', 'Circuitos de tránsito (a favor del viento)')}</span>` : ''}${$('paneXP').hidden && visReady() ? `<span><i style="background:transparent;border-top:3px dashed ${VIS_COLOR};height:0;margin-top:6px"></i>${tx('Visual approaches (advisory)', 'Aproximaciones visuales (orientativas)')}</span>` : ''}${obsNear().length ? `<span>${OBS_SVG(10)}${tx('Obstacle, FAA list (MSL, AGL)', 'Obstáculo, lista de la FAA (MSL, AGL)')}</span>` : ''}<span id="legXp" style="display:contents"></span>`;
     sources(Ly);
     visPanel();
     refresh3d();
@@ -2127,6 +2148,49 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }
 
   // ---------- KML ----------
+  // ---------- v1.33: FAA obstacles (site/data/mx-obstacles.json, refreshed weekly by .github/workflows/faa-obstacles.yml) ----------
+  // From the FAA Daily Digital Obstacle File, rows with country MX. The FAA says its Mexico coverage is limited:
+  // shown for awareness only; an area with no symbol is not known to be clear.
+  const OBS_NM = 10;
+  let OBS = null, obsLoading = null, obsOpen = false;   // v1.35: the note's fold state survives redraws (not saved)
+  const OBS_LIGHT = { R:['red', 'roja'], D:['medium white strobe and red', 'estroboscópica blanca media y roja'], H:['high-intensity white strobe and red', 'estroboscópica blanca de alta intensidad y roja'], M:['medium white strobe', 'estroboscópica blanca media'], S:['high-intensity white strobe', 'estroboscópica blanca de alta intensidad'], F:['flood', 'reflector'], C:['dual medium catenary', 'catenaria media doble'], W:['synchronized red', 'roja sincronizada'], L:['lighted, type unknown', 'iluminado, tipo desconocido'], N:['none', 'ninguna'], U:['unknown', 'desconocida'] };
+  const OBS_TYPE_ES = { 'TOWER':'torre', 'T-L TWR':'torre de línea de transmisión', 'BLDG':'edificio', 'STACK':'chimenea', 'CATENARY':'catenaria', 'POWER PLANT':'planta eléctrica', 'PLANT':'planta', 'TANK':'tanque', 'ANTENNA':'antena', 'POLE':'poste', 'WINDMILL':'aerogenerador', 'BRIDGE':'puente', 'SIGN':'anuncio', 'RIG':'plataforma' };
+  const obsType = t => { const u = String(t || '').toUpperCase(); if (ES) return OBS_TYPE_ES[u] || u.toLowerCase(); return u === 'T-L TWR' ? 'transmission-line tower' : u === 'BLDG' ? 'building' : u.toLowerCase(); };
+  const obsJdate = j => { const m = /^(\d{4})(\d{3})$/.exec(j || ''); if (!m) return '—'; const d = new Date(Date.UTC(+m[1], 0, +m[2])); return fmtDate(d.toISOString().slice(0, 10), ES ? 'es' : 'en'); };
+  function loadObs(){
+    if (OBS || obsLoading) return obsLoading;
+    obsLoading = fetch('data/mx-obstacles.json').then(r => r.ok ? r.json() : null).then(j => {
+      const c = j && j.cols; if (!c) { OBS = { rows:[], checked:null, failed:true }; return; }
+      const ix = k => c.indexOf(k);
+      OBS = { checked: j.checked, rows: j.rows.map(r => ({ lat:r[ix('lat')], lon:r[ix('lon')], type:r[ix('type')], agl:r[ix('agl')], msl:r[ix('amsl')], light:r[ix('light')], acc:r[ix('acc')], id:r[ix('oas')], ver:r[ix('ver')], jd:r[ix('jdate')] })) };
+    }).catch(() => { OBS = { rows:[], checked:null, failed:true }; }).then(() => { if (geo) { draw(); refresh3d(); } });
+    return obsLoading;
+  }
+  // obstacles within OBS_NM of the runway midpoint, nearest first, with distance and true bearing from it
+  function obsNear(){
+    if (!OBS || !geo) return [];
+    const pr = geo.prim, c = [(pr.a[0] + pr.b[0]) / 2, (pr.a[1] + pr.b[1]) / 2], lim = OBS_NM * NM_M;
+    return OBS.rows.filter(o => Math.abs(o.lat - c[0]) < 0.2 && Math.abs(o.lon - c[1]) < 0.25)
+      .map(o => ({ ...o, d: dist(c, [o.lat, o.lon]), b: brg(c, [o.lat, o.lon]) })).filter(o => o.d <= lim).sort((x, y) => x.d - y.d);
+  }
+  const OBS_SVG = (w = 12) => `<svg class="obs-sym" width="${w}" height="${Math.round(w * 1.25)}" viewBox="0 0 12 15" aria-hidden="true"><path d="M1.2 14 L6 1.5 L10.8 14" fill="none" stroke="#ff5a4a" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6" cy="12.6" r="1.6" fill="#ff5a4a"/></svg>`;
+  const obsLbl = o => `${o.msl.toLocaleString('en-US')} (${o.agl})`;
+  const obsTip = o => {
+    const L = OBS_LIGHT[o.light] || [o.light || '—', o.light || '—'];
+    return ES ? `<b>${esc(obsType(o.type))}</b>, ${o.agl} ft AGL · ${o.msl.toLocaleString('en-US')} ft MSL<br>${(o.d / NM_M).toFixed(1)} NM del centro de la pista · iluminación: ${esc(L[1])}<br>Archivo de obstáculos de la FAA, ${esc(o.id)}, ${o.ver === 'O' ? 'verificado' : 'no verificado'}, precisión ${esc(o.acc)}, último cambio ${obsJdate(o.jd)}<br><b>Cobertura de México limitada; solo orientativo</b>`
+      : `<b>${esc(obsType(o.type))}</b>, ${o.agl} ft AGL · ${o.msl.toLocaleString('en-US')} ft MSL<br>${(o.d / NM_M).toFixed(1)} NM from the runway midpoint · lighting: ${esc(L[0])}<br>FAA obstacle file, ${esc(o.id)}, ${o.ver === 'O' ? 'verified' : 'unverified'}, accuracy ${esc(o.acc)}, last change ${obsJdate(o.jd)}<br><b>Limited Mexico coverage; advisory only</b>`;
+  };
+  function obsNoteHtml(list){
+    if (!OBS) return '';
+    if (OBS.failed) return tx('<b>Obstacles:</b> the FAA obstacle list didn\'t load, so none are shown. That says nothing about whether there are any.', '<b>Obstáculos:</b> la lista de obstáculos de la FAA no cargó, así que no se muestra ninguno. Eso no indica si los hay o no.');
+    const when = OBS.checked ? fmtDate(OBS.checked, ES ? 'es' : 'en') : '—', n = list.length, hi = n ? list.reduce((m, o) => o.msl > m.msl ? o : m) : null;
+    const sum = ES ? `<b>Obstáculos:</b> ${n ? `${n} en la lista de la FAA a menos de ${OBS_NM} NM` : `ninguno en la lista de la FAA a menos de ${OBS_NM} NM`} · cobertura de México limitada`
+      : `<b>Obstacles:</b> ${n ? `${n} in the FAA's list within ${OBS_NM} NM` : `none in the FAA's list within ${OBS_NM} NM`} · limited Mexico coverage`;
+    const body = ES
+      ? `<b>Obstáculos:</b> ${n ? `${n} en la lista de la FAA a menos de ${OBS_NM} NM (el más alto: ${esc(obsType(hi.type))} de ${hi.msl.toLocaleString('en-US')} ft MSL, ${hi.agl} ft AGL)` : `ninguno en la lista de la FAA a menos de ${OBS_NM} NM`}. Símbolo con altura MSL y, entre paréntesis, AGL. Fuente: archivo de obstáculos (Digital Obstacle File) de la FAA, revisado ${when}. <b>La FAA cubre México solo de forma limitada:</b> muchas torres, antenas y líneas eléctricas no aparecen, y un área sin símbolos no significa que esté despejada. Solo orientativo; no apto para navegación.`
+      : `<b>Obstacles:</b> ${n ? `${n} in the FAA's list within ${OBS_NM} NM (highest: ${esc(obsType(hi.type))} at ${hi.msl.toLocaleString('en-US')} ft MSL, ${hi.agl} ft AGL)` : `none in the FAA's list within ${OBS_NM} NM`}. Symbol shows height MSL, AGL in parentheses. Source: FAA Digital Obstacle File, checked ${when}. <b>The FAA covers Mexico only to a limited extent:</b> many towers, antennas and power lines aren't listed, and an area with no symbol is not known to be clear. Advisory only; not for navigation.`;
+    return `<details${obsOpen ? ' open' : ''}><summary><span class="chev">▼</span>${sum}</summary><div>${body.replace(/^<b>(Obstacles|Obstáculos):<\/b> /, '')}</div></details>`;
+  }
   // ---------- v0.60: traffic patterns (drawn only; ForeFlight can't put a pattern on a user waypoint) ----------
   // Two downwind lines, one pattern width (¾ NM default) either side of the primary runway, base turns 1.33 widths past each end (v1.25).
   // Each carries two arrows (left downwind for one runway number = right downwind for the other), and a midfield dot.
@@ -2436,6 +2500,8 @@ ${visNearHtml(e)}
       // v1.12: draped runways in their surface colors, OSM ramp / taxiways / hangar outlines, imagery depth, X-Plane layout
       rwys: Ly.rwyPolys.map(x => ({ poly: x.poly, color: x.C.rwy })), aprons: Ly.aprons.map(x => x.pts), taxi: Ly.taxi.map(t => ({ pts: t.pts, closed: !!t.closed })),
       hangars: Ly.hangars.map(x => x.pts), satZ: sat || 18, xp,
+      // v1.33: FAA obstacles within 10 NM, drawn as striped towers to their AGL height
+      obstacles: obsNear().map(o => ({ lat:o.lat, lon:o.lon, agl:o.agl, msl:o.msl, type:obsType(o.type) })),
       // v1.25: for Fly the approach: TPA (AFAC elevation + 1,000 ft, else the terrain model's) and the pattern width
       tpaM: rec.elev_m != null ? rec.elev_m + 1000 * 0.3048 : null, patW: patW(),
       // v1.27: what Fly the approach may offer: per runway end, the farthest straight-in final the visual-approach terrain
@@ -2452,14 +2518,14 @@ ${visNearHtml(e)}
     $('map').hidden = in3d; $('map3d').hidden = !in3d; $('btnPick').hidden = in3d;
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
-      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.32'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.33'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);
     await window.View3D.open($('map3d'), d);
   }
   // v1.12: the key covers the tab and the X-Plane layout too; on the same runway View3D only redraws its overlays
-  const k3d = d => visKey() + '|' + visOn() + '|' + $('optPat').checked + '|' + (visReady() ? 'v' : '') + '|' + JSON.stringify(d.xp) + '|' + JSON.stringify(d.rwys) + '|' + JSON.stringify(d.gate) + '|' + JSON.stringify(d.pattern && d.pattern.legs);
+  const k3d = d => visKey() + '|' + visOn() + '|' + $('optPat').checked + '|' + (visReady() ? 'v' : '') + '|' + JSON.stringify(d.xp) + '|' + JSON.stringify(d.rwys) + '|' + JSON.stringify(d.gate) + '|' + JSON.stringify(d.pattern && d.pattern.legs) + '|' + (d.obstacles || []).length;
   // rebuild the 3-D scene when what it shows changes (another airstrip, moved ends, visuals or pattern switched)
   function refresh3d(){ if (!in3d || !geo || !window.View3D) return; const d = data3d(), k = k3d(d); if (k !== key3d){ key3d = k; window.View3D.open($('map3d'), d); } }
   function visChanged(){ $('visLenRow').hidden = !visOn(); $('visNote').hidden = !visOn(); if (geo){ visUpdate(); draw(); } else visPanel(); }

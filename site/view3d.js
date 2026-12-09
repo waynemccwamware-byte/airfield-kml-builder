@@ -18,7 +18,7 @@
    v1.26 (09-Dec-2026): sharper finals: z16 imagery / z14 terrain patches along each extended centerline from 2.1 to about 5.2 NM.
    Advisory only: a picture, not for navigation.
    window.View3D.open(box, data) / close(). data = { a, b, labA, labB, widthM, rwys:[{poly, color}], aprons:[pts],
-   taxi:[{pts, closed}], hangars:[pts], satZ, pattern, visuals, xp: null | { spot, ramp, objs:[{id, lat, lon, hdg, box}],
+   taxi:[{pts, closed}], hangars:[pts], satZ, pattern, visuals, obstacles:[{lat, lon, agl, msl, type}] (v1.33), xp: null | { spot, ramp, objs:[{id, lat, lon, hdg, box}],
    ties:[{lat, lon, hdg}], sock } }  (points are [lat, lon]) */
 (function(){
   const NM = 1852, FT = 3.28084, R = 6371008.8;
@@ -184,6 +184,12 @@
     const dashed = (p0, p1, on, off, color, r) => { const g = new THREE.Group(), L = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
       for (let s = 0; s < L; s += on + off){ const f0 = s / L, f1 = Math.min(1, (s + on) / L), lp = f => [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, p0[2] + (p1[2] - p0[2]) * f]; g.add(tube([lp(f0), lp(f1)], color, r)); }
       return g; };
+    // v1.33: diagonal red/white bands for obstacle towers (like ForeFlight's), one shared texture
+    let stripeTex = null;
+    const stripes = () => { if (stripeTex) return stripeTex; const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d');
+      x.fillStyle = '#f2f2f0'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#e8322b';
+      for (let k = -64; k < 128; k += 32){ x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 16, 0); x.lineTo(k + 16 - 64, 64); x.lineTo(k - 64, 64); x.closePath(); x.fill(); }
+      stripeTex = new THREE.CanvasTexture(c); stripeTex.wrapS = stripeTex.wrapT = THREE.RepeatWrapping; stripeTex.repeat.set(2, 3); return stripeTex; };
     const label = (text, color, x, y, z) => { const c = document.createElement('canvas'), ctx = c.getContext('2d'), f = 44;
       ctx.font = `600 ${f}px "IBM Plex Mono", monospace`; const w = Math.ceil(ctx.measureText(text).width) + 28; c.width = w; c.height = f + 24;
       ctx.font = `600 ${f}px "IBM Plex Mono", monospace`; ctx.fillStyle = 'rgba(10,12,16,.82)'; ctx.fillRect(0, 0, w, c.height);
@@ -330,7 +336,7 @@
         const m = new THREE.Mesh(rodGeo, mat); m.position.copy(c); m.quaternion.copy(qn); m.scale.set(2, l, 2); over.add(m); patDash.push(m); }
     }
     function overlays(){
-      patDash = []; for (const k in rodMat) delete rodMat[k];
+      patDash = []; for (const k in rodMat) delete rodMat[k]; stripeTex = null;   // v1.33: the old overlay's texture is disposed below
       if (over){ scene.remove(over); over.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
       over = new THREE.Group(); scene.add(over);
       // ramps and taxiways (OpenStreetMap), then runways in their surface colors, edges and dashed centerline
@@ -384,6 +390,13 @@
         if (v.pen != null){ const c = ptAt(v, v.pen), g = hAt(c[0], c[1]); over.add(tube([[c[0], Y(g) - 5, c[1]], [c[0], Y(g) + 150, c[1]]], 0xe0705f, 18));
           over.add(label(ES ? `terreno ${v.pen} NM: termina la línea` : `terrain ${v.pen} NM: line ends`, '#ff8a75', c[0], Y(g) + 170, c[1])); }
       });
+      // v1.33: FAA obstacles (Mexico coverage limited): red/white striped towers from the terrain model's ground to their AGL height,
+      // labeled MSL (AGL). The tower stands on the terrain model, so its top may differ from the FAA's MSL by the model's error.
+      (data.obstacles || []).forEach(o => { const P = toXZ([o.lat, o.lon]), g = hAt(P[0], P[1]), h = Math.max(10, o.agl / FT), r = Math.max(8, Math.min(14, h / 6));   // drawn fatter than life so it reads at a distance, as ForeFlight does
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12, 1, false), new THREE.MeshLambertMaterial({ map: stripes() }));
+        m.position.set(P[0], Y(g) + h / 2, P[1]); m.castShadow = true; over.add(m);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 1.05, 1.5, 12), new THREE.MeshBasicMaterial({ color: 0x20242b })); cap.position.set(P[0], Y(g) + h + .75, P[1]); over.add(cap);
+        over.add(label(`${fmt(o.msl)}' MSL (${o.agl}' AGL)`, '#ff8a75', P[0], Y(g) + h + 25, P[1])); });
       if (data.xp){ const g = xpGroup(data.xp); g.scale.y = 1; over.add(g); }
       // sun shadows centered on the ramp (X-Plane tab) or the airstrip middle
       const sc = data.xp && data.xp.spot ? toXZ(data.xp.spot) : mid, sy = Y(hAt(sc[0], sc[1]));

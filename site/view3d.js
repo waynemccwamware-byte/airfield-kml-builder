@@ -566,7 +566,14 @@
       else { const ta = tAt(p => p.s >= sAb), tb = tAt(p => p.ph === 'base'), tf = tAt(p => p.ph === 'final');
         if (ta != null) ev.push({ t: ta, n: 1 }); if (tb != null) ev.push({ t: tb, n: 2 }); if (tf != null) ev.push({ t: tf, n: 3 }); }
       const name = straight ? (ES ? `final de ${FP.kind} NM` : `${FP.kind} NM final`) : (FP.kind === 'L' ? tx('left traffic', 'tránsito por la izquierda') : tx('right traffic', 'tránsito por la derecha'));
-      return { P, T: P[P.length - 1].t, sT, E, name, straight, ev };
+      // v1.33 engine power (rpm) for the sound: pattern 2,300 on the entry and downwind, 1,700 abeam the threshold,
+      // 1,550 on base, 1,500 on final; straight-in 1,700, 1,600 from 3 NM; idle (900) by touchdown, 800 on the rollout
+      const pw = [];
+      if (straight){ pw.push({ t: 0, r: 1700 }); const t3 = tAt(p => p.toThr <= 3 * NM + 1); if (t3 != null && t3 > 0) pw.push({ t: t3, r: 1600 }); }
+      else { pw.push({ t: 0, r: 2300 }); const ta = tAt(p => p.s >= sAb), tb = tAt(p => p.ph === 'base'), tf = tAt(p => p.ph === 'final');
+        if (ta != null) pw.push({ t: ta, r: 1700 }); if (tb != null) pw.push({ t: tb, r: 1550 }); if (tf != null) pw.push({ t: tf, r: 1500 }); }
+      const tThr = P[iT].t, tTD = P[iTD].t;
+      return { P, T: P[P.length - 1].t, sT, E, name, straight, ev, pw, tThr, tTD };
     }
 
     // v1.32 (Wayne): detailed aircraft at real size, nose toward -z, wheels at y = 0, x to the right.
@@ -809,11 +816,13 @@
       return `<div class="v3-grp"><button type="button" class="pp" data-pp="1">${F.play ? '❚❚' : '▶'}</button></div>
         <input type="range" min="0" max="1000" step="1" value="0" aria-label="${tx('Position along the approach', 'Posición en la aproximación')}"><span class="v3-ft">0:00</span>
         <div class="v3-grp">${b('rate', 1, '1×')}${b('rate', 2, '2×')}${b('rate', 4, '4×')}</div>
+        <div class="v3-grp"><button type="button" class="snd" data-snd="1" aria-pressed="${SND.on}" aria-label="${SND.on ? tx('Engine sound on: tap to mute', 'Sonido del motor encendido: toca para silenciar') : tx('Engine sound muted: tap to turn on', 'Sonido del motor silenciado: toca para encender')}" title="${SND.on ? tx('Mute engine sound', 'Silenciar el motor') : tx('Turn on engine sound', 'Encender el sonido del motor')}">${SPK(SND.on)}</button></div>
         <div class="v3-grp">${b('cam', 'chase', tx('Chase', 'Seguir'))}${b('cam', 'orbit', tx('Orbit', 'Orbitar'))}${b('cam', 'pilot', tx('Pilot', 'Piloto'))}</div>
         <div class="v3-grp"><button type="button" data-redo="1">${tx('Change', 'Cambiar')}</button><button type="button" data-end="1">${tx('End', 'Terminar')}</button></div>`;
     }
     bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.pp){ if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; }
+      if (b.dataset.pp){ if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; sndInit(); }
+      else if (b.dataset.snd){ SND.on = !SND.on; try { localStorage.setItem('mxFlySnd', SND.on ? 'on' : 'off'); } catch (e){} sndInit(); }
       else if (b.dataset.rate) F.rate = +b.dataset.rate;
       else if (b.dataset.cam) setCam(b.dataset.cam);
       else if (b.dataset.end){ flyEnd(); return; }
@@ -840,15 +849,59 @@
       else if (c === 'chase') camera.position.set(s.x - hz[0] * 42, s.y + 11, s.z - hz[1] * 42);
       if (c !== 'pilot') controls.update();
     }
+    // v1.33 (Wayne): engine sound, made in the browser (Web Audio, no sound files): the same for both aircraft, kept low,
+    // building up over a couple of seconds; power follows the approach and eases to idle through the flare and touchdown.
+    // On by default; the speaker button mutes it (remembered on this device). 2× and 4× don't change the pitch.
+    const SND = { on: (() => { try { return localStorage.getItem('mxFlySnd') !== 'off'; } catch (e){ return true; } })(), ctx: null, g: 0, rpm: 1500 };
+    function sndInit(){
+      try {
+        if (SND.ctx){ if (SND.ctx.state === 'suspended') SND.ctx.resume(); return; }
+        const AC_ = window.AudioContext || window.webkitAudioContext; if (!AC_) return;
+        const c = new AC_(), master = c.createGain(); master.gain.value = 0; master.connect(c.destination);
+        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = .8; lp.connect(master);
+        const eg = c.createGain(); eg.gain.value = .55; eg.connect(lp);
+        const o1 = c.createOscillator(); o1.type = 'sawtooth'; o1.connect(eg);
+        const sg = c.createGain(); sg.gain.value = .5; sg.connect(lp);
+        const o2 = c.createOscillator(); o2.type = 'triangle'; o2.connect(sg);   // a lower rumble, half the firing rate
+        const lfo = c.createOscillator(), lg = c.createGain(); lfo.type = 'sine'; lg.gain.value = .2; lfo.connect(lg); lg.connect(eg.gain);   // the beat of the cylinders
+        const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const ns = c.createBufferSource(); ns.buffer = nb; ns.loop = true;
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = .5;
+        const ng = c.createGain(); ng.gain.value = 0; ns.connect(bp); bp.connect(ng); ng.connect(master);   // wind
+        [o1, o2, lfo, ns].forEach(n => n.start());
+        Object.assign(SND, { ctx: c, master, lp, o1, o2, lfo, ng });
+        document.addEventListener('visibilitychange', () => { if (!SND.ctx) return; if (document.hidden) SND.ctx.suspend(); else if (F.on) SND.ctx.resume(); });
+      } catch (e){ SND.ctx = null; }
+    }
+    function rpmAt(t){
+      const P = F.P, ev = P.pw || []; let r = ev.length ? ev[0].r : 1500;
+      for (let i = 1; i < ev.length; i++){ const e = ev[i]; if (t <= e.t) break; const u = Math.min(1, (t - e.t) / 2); r = ev[i - 1].r + (e.r - ev[i - 1].r) * u; if (u < 1) break; r = e.r; }   // 2 s power changes
+      if (P.tThr != null && t > P.tThr){ const rT = r, u = Math.min(1, (t - P.tThr) / Math.max(.5, P.tTD - P.tThr)); r = rT + (900 - rT) * u;
+        if (t > P.tTD) r = 900 - 100 * Math.min(1, (t - P.tTD) / 2); }
+      return r;
+    }
+    function sndStep(s, dt){
+      if (!SND.ctx) return; const c = SND.ctx, ct = c.currentTime, playing = F.on && F.play && SND.on;
+      const rpm = rpmAt(F.t), p = Math.max(0, Math.min(1, (rpm - 800) / 1500)), f = rpm / 60 * 2 * (1 + (Math.random() - .5) * .004);
+      const tgt = playing ? .11 * (.4 + .6 * p) : 0;   // kept low overall
+      SND.g += (tgt - SND.g) * (1 - Math.exp(-dt / (tgt > SND.g ? .8 : .15)));   // up over about 2 s, down quickly
+      SND.master.gain.setTargetAtTime(SND.g, ct, .03);
+      SND.o1.frequency.setTargetAtTime(f, ct, .05); SND.o2.frequency.setTargetAtTime(f / 2, ct, .05); SND.lfo.frequency.setTargetAtTime(f / 4, ct, .05);
+      SND.lp.frequency.setTargetAtTime(380 + 900 * p, ct, .1);
+      SND.ng.gain.setTargetAtTime(.35 * Math.min(1, (s.v / 64) ** 2), ct, .2);
+    }
+    const sndOff = () => { if (SND.ctx){ SND.g = 0; SND.master.gain.setTargetAtTime(0, SND.ctx.currentTime, .12); } };
+    const SPK = on => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke="none"/>${on ? '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="M16 9l5 6M21 9l-5 6"/>'}</svg>`;
+
     function flyStart(){
-      F.P = buildFlight(); F.t = 0; F.play = true; F.on = true; F.rate = F.rate || 1;
+      F.P = buildFlight(); F.t = 0; F.play = true; F.on = true; F.rate = F.rate || 1; SND.g = 0; sndInit();
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
       F.model = aircraft(FP.ac); scene.add(F.model);
       ctl.hidden = true; hud.hidden = true; bar.hidden = false; fhud.hidden = false; bar.innerHTML = barHtml();
       my.flying = true; overlays(); setCam(F.cam || 'chase'); syncBar(); F.last = performance.now(); window.dispatchEvent(new Event('resize'));
     }
     function flyEnd(){
-      if (!F.on) return; F.on = false; F.play = false; my.flying = false; overlays();
+      if (!F.on) return; F.on = false; F.play = false; my.flying = false; overlays(); sndOff();
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); F.model = null; }
       bar.hidden = true; fhud.hidden = true; pit.hidden = true; ctl.hidden = false; hud.hidden = false;
       controls.enabled = true; controls.autoRotate = false; controls.minDistance = 40; camera.fov = 50; camera.near = 1; camera.updateProjectionMatrix(); fly(current);
@@ -876,7 +929,8 @@
         U.blades.rotation.z += dt * 31;
         const ms = now % 1200; U.strobes.forEach(o => { o.visible = ms < 60 || (ms > 150 && ms < 210); });
         U.land.visible = F.cam !== 'pilot' && (s.toThr <= 3 * NM || (!F.P.straight && s.ph !== 'entry' && s.ph !== 'downwind'));
-        if (F.cam === 'pilot') drawPfd(U, s); }
+        if (F.cam === 'pilot') drawPfd(U, s);
+        sndStep(s, dt); }
       tmpE.set(s.pitch, -s.h, -s.bank, 'YXZ'); tmpQ.setFromEuler(tmpE);
       const fwd = V3(0, 0, -1).applyQuaternion(tmpQ), k = F.snap ? 1 : 1 - Math.exp(-dt * 3.5); F.snap = false;
       if (F.cam !== 'pilot'){
@@ -908,7 +962,7 @@
       let t0 = null; const el = renderer.domElement;
       el.addEventListener('pointerdown', e => { t0 = F.on ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
       el.addEventListener('pointerup', e => { if (!t0 || !F.on) return; const moved = Math.hypot(e.clientX - t0.x, e.clientY - t0.y), dt = performance.now() - t0.t; t0 = null;
-        if (moved < 8 && dt < 350){ if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; syncBar(); } }); }
+        if (moved < 8 && dt < 350){ if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; sndInit(); syncBar(); } }); }
     my.flyPanel = openPanel; my.flyEnd = flyEnd; my.flyPanelRefresh = () => { if (!panel.hidden) panel.innerHTML = panelHtml(); };
     if (my.wantFly){ my.wantFly = false; openPanel(); }
 

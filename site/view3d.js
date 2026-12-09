@@ -445,7 +445,7 @@
     const size = () => { place(); const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(size); ro.observe(box);
     let sharp = '';
-    my.update = d => { if (my.flyEnd) my.flyEnd(); data = d; geom(); cau.hidden = !V.length; place(); overlays(); const was = current; viewButtons(); if (was !== current) fly(current); };
+    my.update = d => { if (my.flyEnd) my.flyEnd(); data = d; geom(); cau.hidden = !V.length; place(); overlays(); const was = current; viewButtons(); if (was !== current) fly(current);  if (my.flyPanelRefresh) my.flyPanelRefresh(); };
     geom(); cau.hidden = !V.length; viewButtons(); overlays(); size(); fly('ov');
 
     // ---------- v1.25: Fly the approach (Wayne, 09-Dec-2026) ----------
@@ -568,21 +568,40 @@
       g.rotation.order = 'YXZ'; return g;
     }
 
+    // v1.27 (Wayne, LCS): only what passes the terrain checks can be flown: straight-ins out to the visual-approach check's
+    // limit for that end, pattern quadrants that pass the pattern check (data.gate from the page); the rest greyed out
+    const KINDS = ['L', 'R', '5', '3', '1'], AB = i => i ? 'B' : 'A';
+    const allowed = (rw, kind) => { const g = data.gate; if (!g) return true;
+      if (kind === 'L' || kind === 'R'){ const q = g.pats[AB(rw) + kind]; return !q || q.ok; }
+      const e = g.ends[AB(rw)]; return !e || e.max >= +kind; };
+    const whyNot = (rw, kind) => { const g = data.gate; if (!g) return '';
+      if (kind === 'L' || kind === 'R'){ const q = g.pats[AB(rw) + kind]; return q && !q.ok ? q.why : ''; }
+      const e = g.ends[AB(rw)]; return e && e.max < +kind ? e.why : ''; };
+    const rwOk = rw => KINDS.some(k => allowed(rw, k));
+    function fixChoice(){ if (!allowed(FP.rw, FP.kind)){ if (!rwOk(FP.rw)){ const r = ends().findIndex((e, i) => rwOk(i)); if (r >= 0) FP.rw = r; }
+      const k = KINDS.find(k => allowed(FP.rw, k)); if (k) FP.kind = k; } }
     function panelHtml(){
-      const E = ends(), bt = (k, val, t) => `<button type="button" data-k="${k}" data-val="${val}" aria-pressed="${String(FP[k]) === String(val)}">${t}</button>`;
-      // terrain check for this choice: the pattern's lowest clearance (entry, downwind, base); finals are covered by the visual-approach check
-      let clr = ''; try { const Q = buildFlight(), lo = Q.P.filter(p => p.ph === 'entry' || p.ph === 'downwind' || p.ph === 'base').reduce((m, p) => (p.alt - p.gnd) < m.c ? { c: p.alt - p.gnd, p } : m, { c: 1e9, p: null });
-        if (lo.p){ const c = r10(lo.c * FT), where = `${PH[lo.p.ph] || lo.p.ph}, ${(lo.p.toThr / NM).toFixed(1)} NM ${tx('to threshold', 'al umbral')}`;
-          clr = `<p class="v3-fp-clr ${c < 0 ? 'bad' : c < 500 ? 'low' : ''}">${c < 0 ? (ES ? `<b>El terreno está ${fmt(-c)} ft por encima</b> de esta trayectoria (${where}): el avión lo atraviesa.` : `<b>Terrain is ${fmt(-c)} ft above</b> this path (${where}): the aircraft flies through it.`) : (ES ? `Menor margen sobre el terreno en el circuito: ${fmt(c)} ft (${where}).` : `Lowest terrain clearance in the pattern: ${fmt(c)} ft (${where}).`)}</p>`; } } catch (er){}
-      const e = E[FP.rw] || E[0], warn = e.v && (e.v.pen != null || !e.v.len) ? `<p class="v3-fp-warn">${ES ? `Mexican Airstrips quitó la aproximación visual de RWY ${e.id} por el terreno. El vuelo muestra por qué.` : `Mexican Airstrips removed RWY ${e.id}'s visual approach because of terrain. The flight shows why.`}</p>` : '';
+      fixChoice();
+      const E = ends(), bt = (k, val, t) => { const dis = k === 'rw' ? !rwOk(+val) : k === 'kind' ? !allowed(FP.rw, val) : false;
+        return `<button type="button" data-k="${k}" data-val="${val}" aria-pressed="${!dis && String(FP[k]) === String(val)}"${dis ? ' disabled' : ''}>${t}</button>`; };
+      const anyOk = E.some((x, i) => rwOk(i)), why = [];
+      { const seen = {}; ['L', 'R', '5', '3', '1'].forEach(k => { const w = whyNot(FP.rw, k); if (!w) return;
+        const lab = k === 'L' ? tx('Left traffic', 'Izquierda') : k === 'R' ? tx('Right traffic', 'Derecha') : k + ' NM';
+        (seen[w] = seen[w] || []).push(lab); }); Object.entries(seen).forEach(([w, l]) => why.push(`${l.join(', ')}: ${w}`)); }
+      const kLab = k => k === 'L' ? tx('left traffic', 'circuito por la izquierda') : k === 'R' ? tx('right traffic', 'circuito por la derecha') : tx('straight-in', 'directa');
+      E.forEach((x, i) => { if (rwOk(i)) return; const r = []; ['L', 'R', '5'].forEach(k => { const w = whyNot(i, k === '5' ? '1' : k) || whyNot(i, k); if (w) r.push(`${kLab(k)}: ${w}`); });
+        why.unshift(`<b>RWY ${x.id}</b> ${tx('not offered', 'no se ofrece')} · ${r.join(' · ')}`); });
+      const e = E[FP.rw] || E[0], warn = (why.length ? `<p class="v3-fp-warn">${tx('Terrain checks', 'Revisión de terreno')}:<br>${why.join('<br>')}</p>` : '')
+        + (!anyOk ? `<p class="v3-fp-warn">${tx('No approach at this airstrip passes the terrain checks.', 'Ninguna aproximación a esta pista pasa la revisión de terreno.')}</p>` : '')
+        + (data.gate && !data.gate.ready ? `<p class="v3-fp-note">${tx('Terrain checks still loading or unavailable: choices may change.', 'La revisión de terreno aún carga o no está disponible: las opciones pueden cambiar.')}</p>` : '');
       return `<div class="v3-fp-box"><h3>${tx('Fly the approach', 'Volar la aproximación')}</h3>
         <div class="v3-fp-row"><span>${tx('Runway', 'Pista')}</span>${E.map((x, i) => bt('rw', i, 'RWY ' + x.id)).join('')}</div>
         <div class="v3-fp-row${/^[LR]$/.test(FP.kind) ? '' : ' dim'}"><span>${tx('Pattern', 'Circuito')}</span>${bt('kind', 'L', tx('Left traffic', 'Izquierda'))}${bt('kind', 'R', tx('Right traffic', 'Derecha'))}<em>${tx('from the 45° entry', 'desde la entrada a 45°')}</em></div>
         <div class="v3-fp-row${/^[LR]$/.test(FP.kind) ? ' dim' : ''}"><span>${tx('Straight-in', 'Directa')}</span>${bt('kind', '5', tx('5 NM final', 'Final 5 NM'))}${bt('kind', '3', tx('3 NM', '3 NM'))}${bt('kind', '1', tx('1 NM', '1 NM'))}</div>
         <div class="v3-fp-row"><span>${tx('Aircraft', 'Avión')}</span>${bt('ac', 'low', tx('Low-wing', 'Ala baja'))}${bt('ac', 'high', tx('High-wing', 'Ala alta'))}</div>
         <div class="v3-fp-row"><span>${tx('Groundspeed', 'Vel. sobre el suelo')}</span>${bt('gs', 75, '75 kt')}${bt('gs', 100, '100 kt')}${bt('gs', 125, '125 kt')}</div>
-        ${clr}${warn}<p class="v3-fp-note">${tx('Calm wind, 30° bank turns. Straight-in: the visual approach\'s 3° path to 50 ft over the threshold. Pattern: TPA (1,000 ft AGL) to abeam the threshold, 500 ft AGL starting the turn to final, 50 ft over the threshold. <b>Advisory only:</b> a picture for getting to know the airstrip, not for navigation or training. Terrain and imagery are approximate.', 'Viento en calma, virajes a 30° de inclinación. Directa: la trayectoria de 3° de la aproximación visual hasta 50 ft sobre el umbral. Circuito: TPA (1,000 ft AGL) hasta el través del umbral, 500 ft AGL al iniciar el viraje a final, 50 ft sobre el umbral. <b>Solo orientativa:</b> una imagen para conocer la pista, no para navegación ni entrenamiento. Terreno e imágenes son aproximados.')}</p>
-        <div class="v3-fp-act"><button type="button" class="go" data-go="1">${tx('Fly', 'Volar')}</button><button type="button" data-go="0">${tx('Cancel', 'Cancelar')}</button></div></div>`;
+        ${warn}<p class="v3-fp-note">${tx('Calm wind, 30° bank turns. Straight-in: the visual approach\'s 3° path to 50 ft over the threshold. Pattern: TPA (1,000 ft AGL) to abeam the threshold, 500 ft AGL starting the turn to final, 50 ft over the threshold. <b>Advisory only:</b> a picture for getting to know the airstrip, not for navigation or training. Terrain and imagery are approximate.', 'Viento en calma, virajes a 30° de inclinación. Directa: la trayectoria de 3° de la aproximación visual hasta 50 ft sobre el umbral. Circuito: TPA (1,000 ft AGL) hasta el través del umbral, 500 ft AGL al iniciar el viraje a final, 50 ft sobre el umbral. <b>Solo orientativa:</b> una imagen para conocer la pista, no para navegación ni entrenamiento. Terreno e imágenes son aproximados.')}</p>
+        <div class="v3-fp-act"><button type="button" class="go" data-go="1"${anyOk ? '' : ' disabled'}>${tx('Fly', 'Volar')}</button><button type="button" data-go="0">${tx('Cancel', 'Cancelar')}</button></div></div>`;
     }
     function openPanel(){ if (F.on) flyEnd(); if (FP.rw >= ends().length) FP.rw = 0; panel.innerHTML = panelHtml(); panel.hidden = false; }
     panel.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
@@ -682,7 +701,7 @@
       el.addEventListener('pointerdown', e => { t0 = F.on ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
       el.addEventListener('pointerup', e => { if (!t0 || !F.on) return; const moved = Math.hypot(e.clientX - t0.x, e.clientY - t0.y), dt = performance.now() - t0.t; t0 = null;
         if (moved < 8 && dt < 350){ if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; syncBar(); } }); }
-    my.flyPanel = openPanel; my.flyEnd = flyEnd;
+    my.flyPanel = openPanel; my.flyEnd = flyEnd; my.flyPanelRefresh = () => { if (!panel.hidden) panel.innerHTML = panelHtml(); };
     if (my.wantFly){ my.wantFly = false; openPanel(); }
 
     let raf = 0;

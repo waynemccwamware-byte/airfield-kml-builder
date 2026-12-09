@@ -486,7 +486,7 @@
         const k = +FP.kind * NM; pts = [at(-k), at(0), at(xTD), at(xStop)]; ph = ['final', 'flare', 'rollout'];
       } else {
         const W = (data.patW || .5) * NM, sgn = FP.kind === 'L' ? 1 : -1, n = [d[1] * sgn, -d[0] * sgn];   // left of the landing direction: (uz, -ux)
-        const M = at(RL / 2, n, W), c45 = Math.SQRT1_2, e = [-d[0] * c45 - n[0] * c45, -d[1] * c45 - n[1] * c45], L45 = 1.5 * NM, Fd = Math.min(2 * NM, Math.max(W, ((tpaM - refH - 50 / FT) * FT / 400 * NM - W) / 2 + .1 * NM));   // downwind extended so the descent from abeam the threshold is about 400 ft/NM
+        const M = at(RL / 2, n, W), c45 = Math.SQRT1_2, e = [-d[0] * c45 - n[0] * c45, -d[1] * c45 - n[1] * c45], L45 = r * Math.tan(rad(22.5)) + v * 5,   /* the 45° leg starts about 5 s before the roll into the downwind turn (Wayne) */ Fd = Math.min(2 * NM, Math.max(W, ((tpaM - refH - 50 / FT) * FT / 400 * NM - W) / 2 + .1 * NM));   // downwind extended so the descent from abeam the threshold is about 400 ft/NM
         const E0 = [M[0] - e[0] * L45, M[1] - e[1] * L45];
         pts = [E0, M, at(-Fd, n, W), at(-Fd), at(0), at(xTD), at(xStop)]; ph = ['entry', 'downwind', 'base', 'final', 'flare', 'rollout'];
         sAbeamPt = at(0, n, W);
@@ -588,12 +588,16 @@
       const pp = bar.querySelector('.pp'); if (pp) pp.textContent = F.play ? '❚❚' : '▶'; };
 
     function setCam(c){
-      F.cam = c; controls.enabled = c === 'orbit'; F.snap = true;
+      F.cam = c; F.snap = true;
       camera.fov = c === 'pilot' ? 62 : 50; camera.updateProjectionMatrix();
       pit.hidden = c !== 'pilot'; pit.className = 'v3-pit ' + FP.ac;
       if (F.model) F.model.visible = c !== 'pilot';
-      if (c === 'orbit'){ const s = state(); const side = [Math.cos(s.h), Math.sin(s.h)];
-        controls.target.set(s.x, s.y + 1.5, s.z); camera.position.set(s.x + side[0] * 70, s.y + 28, s.z + side[1] * 70); F.prev = new THREE.Vector3(s.x, s.y, s.z); controls.update(); }
+      controls.enabled = c !== 'pilot'; controls.minDistance = 12;   // chase and orbit both take drag (rotate) and scroll / pinch (zoom)
+      const s = state(), hz = [Math.sin(s.h), -Math.cos(s.h)];
+      controls.target.set(s.x, s.y + 1.5, s.z); F.prev = new THREE.Vector3(s.x, s.y, s.z); F.prevH = s.h;
+      if (c === 'orbit') camera.position.set(s.x + Math.cos(s.h) * 70, s.y + 28, s.z + Math.sin(s.h) * 70);
+      else if (c === 'chase') camera.position.set(s.x - hz[0] * 42, s.y + 11, s.z - hz[1] * 42);
+      if (c !== 'pilot') controls.update();
     }
     function flyStart(){
       F.P = buildFlight(); F.t = 0; F.play = true; F.on = true; F.rate = F.rate || 1;
@@ -606,7 +610,7 @@
       if (!F.on) return; F.on = false; F.play = false;
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); F.model = null; }
       bar.hidden = true; fhud.hidden = true; pit.hidden = true; ctl.hidden = false; hud.hidden = false;
-      controls.enabled = true; camera.fov = 50; camera.updateProjectionMatrix(); fly(current);
+      controls.enabled = true; controls.minDistance = 40; camera.fov = 50; camera.updateProjectionMatrix(); fly(current);
     }
     // the aircraft's state at time F.t, interpolated between samples
     function state(){
@@ -623,17 +627,17 @@
       m.position.set(s.x, s.y, s.z); m.rotation.set(s.pitch, -s.h, -s.bank);
       tmpE.set(s.pitch, -s.h, -s.bank, 'YXZ'); tmpQ.setFromEuler(tmpE);
       const fwd = V3(0, 0, -1).applyQuaternion(tmpQ), k = F.snap ? 1 : 1 - Math.exp(-dt * 3.5); F.snap = false;
-      if (F.cam === 'chase'){
-        const hz = V3(Math.sin(s.h), 0, -Math.cos(s.h)), want = V3(s.x - hz.x * 42, s.y + 11, s.z - hz.z * 42), look = V3(s.x + hz.x * 30, s.y + 1, s.z + hz.z * 30);
-        camera.position.lerp(want, k); const gy = Y(hAt(camera.position.x, camera.position.z)) + 4; if (camera.position.y < gy) camera.position.y = gy;
-        camera.lookAt(look); m.scale.setScalar(1);
+      if (F.cam !== 'pilot'){
+        // chase: the camera rides with the aircraft and turns with its heading (drag to look from another side, scroll to zoom);
+        // orbit: the camera rides with the aircraft but keeps its own direction over the ground
+        const p = V3(s.x, s.y, s.z); if (F.prev){ const dv = p.clone().sub(F.prev); camera.position.add(dv); controls.target.add(dv); } F.prev = p;
+        if (F.cam === 'chase' && F.prevH != null){ const off = camera.position.clone().sub(controls.target).applyAxisAngle(V3(0, 1, 0), -(s.h - F.prevH)); camera.position.copy(controls.target).add(off); }
+        F.prevH = s.h;
+        controls.update(); const gy = Y(hAt(camera.position.x, camera.position.z)) + 4; if (camera.position.y < gy) camera.position.y = gy;
+        m.scale.setScalar(Math.max(1, camera.position.distanceTo(p) / 220));
       } else if (F.cam === 'pilot'){
         const eye = V3(0, 1.75, -1.3).applyQuaternion(tmpQ); camera.position.set(s.x + eye.x, s.y + eye.y, s.z + eye.z);
         tmpE.set(s.pitch - rad(5), -s.h, -s.bank, 'YXZ'); camera.quaternion.setFromEuler(tmpE);
-      } else {
-        const p = V3(s.x, s.y, s.z); if (F.prev){ const dv = p.clone().sub(F.prev); camera.position.add(dv); controls.target.add(dv); } F.prev = p;
-        controls.update(); const gy = Y(hAt(camera.position.x, camera.position.z)) + 6; if (camera.position.y < gy) camera.position.y = gy;
-        m.scale.setScalar(Math.max(1, camera.position.distanceTo(p) / 220));
       }
       const agl = (s.alt - s.gnd) * FT, P = F.P;
       const where = s.toThr > 30 ? `${(s.toThr / NM).toFixed(1)} NM ${tx('to threshold', 'al umbral')}` : tx('on the runway', 'en la pista');

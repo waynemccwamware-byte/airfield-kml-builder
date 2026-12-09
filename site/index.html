@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.29 (09-Dec-2026): runway-end edits get a multi-step Undo ("Undo (3)"), a "Reset runway ends" button next to Edit runway ends (back to OpenStreetMap's runway or the AFAC estimate; undoable), and a Peek eye button on the map (tap to hide the drawing, tap again to show; or press and hold) to see the satellite image under the runway line (Wayne, PPC). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.28 (09-Dec-2026): pattern terrain check on final: the 300 ft shrinks in step with the path (300 ft at the turn to final, 0 at the threshold) instead of v1.27's path height less 50 ft, which removed ordinary finals over gently rising ground (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.27 (09-Dec-2026; Wayne, LCS): Visual approaches on by default (off only if this device turned it off; the caution pop-up comes up when turning it back on); pattern terrain check per quadrant (midfield downwind → base → final → threshold, flown as Fly the approach flies it), 300 ft required, tapering on final to the path's height above the threshold less 50 ft; failing quadrants left out of the 2-D map, 3-D view and ForeFlight / Garmin output with a note; Fly the approach greys out straight-ins and patterns that fail the terrain checks (the visual-approach check now runs even with that box off). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.26 (09-Dec-2026): sharper finals in 3-D (z16 imagery / z14 terrain squares along each extended centerline from the middle ring out to about 5 NM, after Wayne saw blur at ALA on a 3 NM final); while flying, the amber visual-approach dashes and fix markers are see-through too (Wayne). -->
@@ -345,6 +346,9 @@
   /* v0.59: expanded map (fills the window) */
   .map.big{ position:fixed !important; inset:0;   /* !important: Leaflet sets an inline position:relative */ width:100vw; height:100vh; height:100dvh; z-index:3000; border-radius:0; border:0; }
   body.map-big{ overflow:hidden; }
+  #btnResetEnds[hidden]{ display:none; }
+  .map .leaflet-bar a.peek-btn{ display:flex; align-items:center; justify-content:center; }
+  .map .leaflet-bar a.peek-btn.on{ background:#7fd6ee; color:#10141a; }
   .map .leaflet-bar a.big-btn{ display:flex; align-items:center; justify-content:center; }
   .map .leaflet-bar a.big-btn.on{ background:#7fd6ee; color:#10141a; }
   #xpFloat{ position:fixed; left:50%; bottom:max(14px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:3100;
@@ -650,7 +654,7 @@ html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(
 html.embed body{ padding:6px 8px !important; }
 html.embed .ggp-nav-row, html.embed .title-row, html.embed .purpose-line, html.embed .web-note, html.embed .es-beta,
 html.embed .ggp-footer, html.embed .ggp-fab-wrap, html.embed .step:not(#stepOut), html.embed #stepOut .step-num, html.embed #stepOut h2,
-html.embed .fine, html.embed #btnPick, html.embed #editHint, html.embed #undoLine, html.embed #stepOut .seg, html.embed #paneEFB, html.embed #paneXP{ display:none !important; }
+html.embed .fine, html.embed #btnPick, html.embed #btnResetEnds, html.embed #editHint, html.embed #undoLine, html.embed #stepOut .seg, html.embed #paneEFB, html.embed #paneXP{ display:none !important; }
 html.embed #stepOut:not([hidden]){ display:block; padding:0; background:none; border:0; box-shadow:none; }
 html.embed #stepOut:has(#map3d:not([hidden]) .v3-cau:not([hidden])) .embed-note{ display:none; }   /* the 3-D view shows its own Advisory only banner when it has visual approaches */
 html.embed .embed-note{ display:block; margin:0 0 6px; padding:5px 10px; border-radius:6px; background:var(--amber); color:#111; font-size:12.5px; }
@@ -668,7 +672,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.28</span>
+    <span class="ver mono">v1.29</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -758,7 +762,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         <div class="map" id="map" role="region" aria-label="Preview map of the airfield KML" data-es-aria-label="Mapa de vista previa del KML del aeródromo"></div>
         <div class="legend" id="legend"></div>
         <div class="map3d" id="map3d" hidden role="region" aria-label="3-D view of the airstrip"></div>
-        <div class="actions"><button class="btn primary" id="btn3d" type="button" data-es="Vista 3-D">3-D view</button><button class="btn primary" id="btnFly" type="button" data-es="Volar la aproximación">Fly the approach</button><button class="btn" id="btnPick" type="button" data-es="Editar extremos de pista">Edit runway ends</button></div>
+        <div class="actions"><button class="btn primary" id="btn3d" type="button" data-es="Vista 3-D">3-D view</button><button class="btn primary" id="btnFly" type="button" data-es="Volar la aproximación">Fly the approach</button><button class="btn" id="btnPick" type="button" data-es="Editar extremos de pista">Edit runway ends</button><button class="btn" id="btnResetEnds" type="button" hidden data-es="Restablecer extremos">Reset runway ends</button></div>
         <p class="hint" id="editHint" hidden data-es="Arrastra un extremo para ajustarlo, o toca el mapa dos veces para colocar ambos extremos de nuevo. Toca Listo al terminar.">Drag an end to adjust it, or tap the map twice to place both ends fresh. Tap Done when finished.</p>
         <p class="status" id="undoLine" hidden></p>
         <div class="seg" role="tablist" aria-label="Where to send it" data-es-aria-label="A dónde mandarlo"><button type="button" role="tab" data-pane="paneEFB" class="on" aria-selected="true">ForeFlight / Garmin Pilot</button><button type="button" role="tab" data-pane="paneXP" aria-selected="false">X-Plane</button></div>
@@ -1342,6 +1346,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     rec = r; osm = null; geo = null;
     $('results').innerHTML = '';
     manualEnds = loadEnds(r);          // v0.51
+    undoHist = []; $('undoLine').hidden = true;   // v1.29: the undo history is per airfield
     $('endA').value = manualEnds ? manualEnds[0][0].toFixed(6) + ', ' + manualEnds[0][1].toFixed(6) : '';
     $('endB').value = manualEnds ? manualEnds[1][0].toFixed(6) + ', ' + manualEnds[1][1].toFixed(6) : '';
     save();
@@ -1833,6 +1838,18 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     if (map) setTimeout(() => { map.invalidateSize(); if (!on) el.scrollIntoView({ block:'nearest' }); }, 60);
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && mapBig) setBig(false); });
+  // v1.29: Peek (see the map control): everything drawn on the map hidden, satellite (or map/topo) left bare
+  let peekBtn = null, peekOn = false;
+  const EYE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5 19 1 12 1 12a18.5 18.5 0 0 1 5.1-5.9M9.9 5.2A9.1 9.1 0 0 1 12 5c7 0 11 7 11 7a18.4 18.4 0 0 1-2.2 3.2M1 1l22 22"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/></svg>';
+  function setPeek(on){
+    peekOn = on; if (!map) return;
+    let xl = null; try { xl = xpLayer; } catch(e){}   // (xpLayer is declared further down the script)
+    [overlay, xl].forEach(g => { if (!g) return; if (on) map.removeLayer(g); else if (!map.hasLayer(g)) g.addTo(map); });
+    if (peekBtn){ peekBtn.innerHTML = on ? EYE_OFF : EYE; peekBtn.classList.toggle('on', on);
+      const lab = on ? tx('Show the drawing again', 'Mostrar de nuevo el dibujo') : tx('Peek: hide the drawing to see the map under it (tap, or press and hold)', 'Ver debajo: ocultar el dibujo para ver el mapa (toca, o mantén presionado)');
+      peekBtn.setAttribute('aria-label', lab); peekBtn.title = lab; peekBtn.setAttribute('aria-pressed', String(on)); }
+  }
   function setLock(on){
     mapLocked = !!on;
     if (map){ mapLocked ? map.dragging.disable() : map.dragging.enable(); map.getContainer().style.touchAction = mapLocked ? 'none' : ''; }
@@ -1895,6 +1912,21 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
       return bar;
     } });
     map.addControl(new Big());
+    // v1.29 (Wayne): Peek: tap to hide everything drawn on the map (runway, box, ramp, patterns, X-Plane items) and tap again to
+    // bring it back, or press and hold to hide only while held — to look at the satellite image under the runway line
+    const Peek = L.Control.extend({ options:{ position:'topleft' }, onAdd(){
+      const bar = L.DomUtil.create('div', 'leaflet-bar');
+      peekBtn = L.DomUtil.create('a', 'peek-btn', bar);
+      peekBtn.href = '#'; peekBtn.setAttribute('role', 'button');
+      L.DomEvent.disableClickPropagation(bar); L.DomEvent.on(peekBtn, 'click', e => L.DomEvent.preventDefault(e));
+      let t0 = 0, wasOn = false;
+      L.DomEvent.on(peekBtn, 'pointerdown', e => { L.DomEvent.preventDefault(e); t0 = Date.now(); wasOn = peekOn; if (!wasOn) setPeek(true); });
+      L.DomEvent.on(peekBtn, 'pointerup', () => { const held = Date.now() - t0 >= 350; if (wasOn || held) setPeek(false); });   // tap: toggle; hold: only while held
+      L.DomEvent.on(peekBtn, 'pointercancel', () => { if (!wasOn) setPeek(false); });
+      L.DomEvent.on(peekBtn, 'keydown', e => { if (e.key === 'Enter' || e.key === ' '){ L.DomEvent.preventDefault(e); setPeek(!peekOn); } });
+      return bar;
+    } });
+    map.addControl(new Peek()); setPeek(false);
     setBig(false);
     setLock(TOUCH && !$('paneXP').hidden);
     map.on('baselayerchange', e => { try { localStorage.setItem(BASE_KEY, e.name); } catch(err){} });
@@ -1908,6 +1940,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     if (!geo){ drawPointOnly(); return; }
     setOut(true);
     const Ly = layers(), pr = geo.prim, b = brg(pr.a, pr.b);
+    $('btnResetEnds').hidden = !manualEnds || EMBED;   // v1.29
     if (!vis || vis.key !== visKey()) visUpdate();   // v0.67; v1.27: worked out even with the box off, so Fly the approach can grey out finals that fail it
     if ($('optPat').checked && (!patChk || patChk.key !== patKey())) patUpdate();   // v1.27
     if ($('patNote')){ const h = patNoteHtml(); $('patNote').innerHTML = h; $('patNote').hidden = !h; }
@@ -2032,14 +2065,20 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }
   function startPicking(){ setEdit(!editEnds); }
   // v0.75: undo after any change to the ends
-  function showUndo(prev, text){
-    const el = $('undoLine'); el.hidden = false; el.className = 'status';
-    el.innerHTML = `${esc(text)} <button class="linkbtn" type="button" id="undoEnds">${tx('Undo', 'Deshacer')}</button>`;
+  // v1.29 (Wayne): every change to the ends goes on a history; Undo steps back one at a time ("Undo (3)"), Reset included
+  let undoHist = [];   // [{ prev: ends or null, text }]; cleared when another airfield is picked
+  function showUndo(prev, text){ undoHist.push({ prev, text }); undoLine(); }
+  function undoLine(){
+    const el = $('undoLine'), h = undoHist[undoHist.length - 1];
+    if (!h){ el.hidden = true; return; }
+    el.hidden = false; el.className = 'status';
+    el.innerHTML = `${esc(h.text)} <button class="linkbtn" type="button" id="undoEnds">${tx('Undo', 'Deshacer')}${undoHist.length > 1 ? ` (${undoHist.length})` : ''}</button>`;
     $('undoEnds').onclick = () => {
+      const { prev } = undoHist.pop();
       manualEnds = prev; saveEnds();
       $('endA').value = prev ? prev[0][0].toFixed(6) + ', ' + prev[0][1].toFixed(6) : '';
       $('endB').value = prev ? prev[1][0].toFixed(6) + ', ' + prev[1][1].toFixed(6) : '';
-      el.hidden = true; build();
+      undoLine(); build();
     };
   }
   function onMapClick(e){
@@ -3360,6 +3399,11 @@ b{ color:#f5a623; }
     manualEnds = [a, b]; saveEnds(); build();
   });
   $('btnManualClear').addEventListener('click', () => { manualEnds = null; saveEnds(); $('endA').value = ''; $('endB').value = ''; build(); });
+  // v1.29 (Wayne): back to the ends the app started with (OpenStreetMap's runway, else the estimate from AFAC's point,
+  // length and runway numbers); goes on the undo history, so it can be undone
+  $('btnResetEnds').addEventListener('click', () => { if (!manualEnds) return; const prev = manualEnds.map(x => x.slice());
+    manualEnds = null; saveEnds(); $('endA').value = ''; $('endB').value = '';
+    showUndo(prev, tx('Runway ends reset to where the app started them.', 'Extremos de pista restablecidos a donde la app los puso al inicio.')); build(); });
 
   // ---------- wiring ----------
   let t = null;

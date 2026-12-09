@@ -486,7 +486,7 @@
         const k = +FP.kind * NM; pts = [at(-k), at(0), at(xTD), at(xStop)]; ph = ['final', 'flare', 'rollout'];
       } else {
         const W = (data.patW || .5) * NM, sgn = FP.kind === 'L' ? 1 : -1, n = [d[1] * sgn, -d[0] * sgn];   // left of the landing direction: (uz, -ux)
-        const M = at(RL / 2, n, W), c45 = Math.SQRT1_2, e = [-d[0] * c45 - n[0] * c45, -d[1] * c45 - n[1] * c45], L45 = r * Math.tan(rad(22.5)) + v * 5,   /* the 45° leg starts about 5 s before the roll into the downwind turn (Wayne) */ Fd = Math.min(2 * NM, Math.max(W, ((tpaM - refH - 50 / FT) * FT / 400 * NM - W) / 2 + .1 * NM));   // downwind extended so the descent from abeam the threshold is about 400 ft/NM
+        const M = at(RL / 2, n, W), c45 = Math.SQRT1_2, e = [-d[0] * c45 - n[0] * c45, -d[1] * c45 - n[1] * c45], L45 = r * Math.tan(rad(22.5)) + v * 5,   /* the 45° leg starts about 5 s before the roll into the downwind turn (Wayne) */ Fd = Math.max(W, 1.0 * NM);   // base about 1 NM past the threshold: the turn to final starts at 500 ft AGL (Wayne), final about 4°
         const E0 = [M[0] - e[0] * L45, M[1] - e[1] * L45];
         pts = [E0, M, at(-Fd, n, W), at(-Fd), at(0), at(xTD), at(xStop)]; ph = ['entry', 'downwind', 'base', 'final', 'flare', 'rollout'];
         sAbeamPt = at(0, n, W);
@@ -494,6 +494,7 @@
       const P = samplePath(pts, ph, r);
       // where the threshold, touchdown and the abeam point fall on the path
       const near = (Q, from = 0) => { let b = from, bd = 1e12; for (let i = from; i < P.length; i++){ const dd = Math.hypot(P[i].x - Q[0], P[i].z - Q[1]); if (dd < bd){ bd = dd; b = i; } } return b; };
+      const iTurn = P.findIndex(p => p.ph === 'final'), sTurn = !straight && iTurn > 0 ? P[iTurn].s : 0;   // where the turn from base to final begins
       const iT = near(T), sT = P[iT].s, iTD = near(at(xTD), iT), sTD = P[iTD].s, sAb = sAbeamPt ? P[near(sAbeamPt)].s : 0;
       const tch = 50 / FT, hermite = x => { const u = Math.max(0, Math.min(1, x / xTD)), m0 = -TAN3 * xTD; return (2*u**3 - 3*u**2 + 1) * tch + (u**3 - 2*u**2 + u) * m0; };
       P.forEach(p => {
@@ -501,7 +502,11 @@
         if (p.s <= sT){
           const blend = Math.max(0, Math.min(1, 1 - toThr / NM)) * (thrH - refH);
           if (straight) p.alt = refH + tch + toThr * TAN3 + blend;
-          else p.alt = p.s <= sAb ? tpaM : tpaM + (refH + tch + blend - tpaM) * (p.s - sAb) / Math.max(1, sT - sAb);
+          // pattern (Wayne): TPA (1,000 ft AGL) on the 45° entry and downwind to abeam the threshold; 500 ft AGL where the turn
+          // from base to final begins; then down to the threshold crossing height
+          // (the 500 ft and the crossing height are above the runway as drawn, the terrain model's threshold height)
+          else { const h500 = thrH + 500 / FT;
+            p.alt = p.s <= sAb ? tpaM : p.s <= sTurn ? tpaM + (h500 - tpaM) * (p.s - sAb) / Math.max(1, sTurn - sAb) : h500 + (thrH + tch - h500) * (p.s - sTurn) / Math.max(1, sT - sTurn); }
         } else if (p.s <= sTD) p.alt = gnd + hermite(p.s - sT);
         else p.alt = gnd;
         p.gnd = gnd; p.toThr = toThr;
@@ -558,7 +563,7 @@
         <div class="v3-fp-row${/^[LR]$/.test(FP.kind) ? ' dim' : ''}"><span>${tx('Straight-in', 'Directa')}</span>${bt('kind', '5', tx('5 NM final', 'Final 5 NM'))}${bt('kind', '3', tx('3 NM', '3 NM'))}${bt('kind', '1', tx('1 NM', '1 NM'))}</div>
         <div class="v3-fp-row"><span>${tx('Aircraft', 'Avión')}</span>${bt('ac', 'low', tx('Low-wing', 'Ala baja'))}${bt('ac', 'high', tx('High-wing', 'Ala alta'))}</div>
         <div class="v3-fp-row"><span>${tx('Groundspeed', 'Vel. sobre el suelo')}</span>${bt('gs', 75, '75 kt')}${bt('gs', 100, '100 kt')}${bt('gs', 125, '125 kt')}</div>
-        ${clr}${warn}<p class="v3-fp-note">${tx('Calm wind, 30° bank turns, 3° path to 50 ft over the threshold; the pattern at TPA, descending from abeam the threshold. <b>Advisory only:</b> a picture for getting to know the airstrip, not for navigation or training. Terrain and imagery are approximate.', 'Viento en calma, virajes a 30° de inclinación, trayectoria de 3° hasta 50 ft sobre el umbral; el circuito a la TPA, descendiendo desde el través del umbral. <b>Solo orientativa:</b> una imagen para conocer la pista, no para navegación ni entrenamiento. Terreno e imágenes son aproximados.')}</p>
+        ${clr}${warn}<p class="v3-fp-note">${tx('Calm wind, 30° bank turns. Straight-in: the visual approach\'s 3° path to 50 ft over the threshold. Pattern: TPA (1,000 ft AGL) to abeam the threshold, 500 ft AGL starting the turn to final, 50 ft over the threshold. <b>Advisory only:</b> a picture for getting to know the airstrip, not for navigation or training. Terrain and imagery are approximate.', 'Viento en calma, virajes a 30° de inclinación. Directa: la trayectoria de 3° de la aproximación visual hasta 50 ft sobre el umbral. Circuito: TPA (1,000 ft AGL) hasta el través del umbral, 500 ft AGL al iniciar el viraje a final, 50 ft sobre el umbral. <b>Solo orientativa:</b> una imagen para conocer la pista, no para navegación ni entrenamiento. Terreno e imágenes son aproximados.')}</p>
         <div class="v3-fp-act"><button type="button" class="go" data-go="1">${tx('Fly', 'Volar')}</button><button type="button" data-go="0">${tx('Cancel', 'Cancelar')}</button></div></div>`;
     }
     function openPanel(){ if (F.on) flyEnd(); if (FP.rw >= ends().length) FP.rw = 0; panel.innerHTML = panelHtml(); panel.hidden = false; }

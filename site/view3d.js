@@ -307,7 +307,8 @@
     }
 
     // ---------- overlays (rebuilt when data, relief or terrain detail change) ----------
-    let A, B, len, ux, uz, mid, V = [], over = null, far = null;
+    let A, B, len, ux, uz, mid, V = [], over = null, far = null, patDash = [];
+    // v1.25: while flying, the pattern dashes are see-through rods so the aircraft shows inside them (Wayne)
     const altM = (v, d) => (v.thrFt + 50 + d * NM * Math.tan(rad(3)) * FT) / FT;
     const ptAt = (v, d) => [v.p[0] - v.dir[0] * d * NM, v.p[1] - v.dir[1] * d * NM];
     function geom(){
@@ -316,6 +317,7 @@
       V = (data.visuals || []).map(v => ({ ...v, p: toXZ(v.thr), dir: [Math.sin(rad(v.crs)), -Math.cos(rad(v.crs))] }));
     }
     function overlays(){
+      patDash = [];
       if (over){ scene.remove(over); over.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
       over = new THREE.Group(); scene.add(over);
       // ramps and taxiways (OpenStreetMap), then runways in their surface colors, edges and dashed centerline
@@ -345,7 +347,14 @@
         const tpaM = data.pattern.tpaM != null ? data.pattern.tpaM : (hAt(A[0], A[1]) + hAt(B[0], B[1])) / 2 + 1000 / FT;
         const lbl = data.pattern.tpaM != null ? data.pattern.label : `TPA ≈ ${fmt(r10(tpaM * FT))}' (${tx('terrain', 'terreno')})`;
         const y = Y(tpaM);
-        data.pattern.legs.forEach(([p, q]) => { const P = toXZ(p), Q = toXZ(q); over.add(dashed([P[0], y, P[1]], [Q[0], y, Q[1]], 150, 100, 0x33d1ff, 9)); });
+        if (!my.flying) data.pattern.legs.forEach(([p, q]) => { const P = toXZ(p), Q = toXZ(q); over.add(dashed([P[0], y, P[1]], [Q[0], y, Q[1]], 150, 100, 0x33d1ff, 9)); });
+        else {   // v1.25: while flying, each dash is a see-through rod whose thickness follows its distance from the camera (sized every frame)
+          const mat = new THREE.MeshBasicMaterial({ color: 0x33d1ff, transparent: true, opacity: .5, depthWrite: false }), geo = new THREE.CylinderGeometry(1, 1, 1, 8, 1);
+          data.pattern.legs.forEach(([p, q]) => { const P = toXZ(p), Q = toXZ(q), L = Math.hypot(Q[0] - P[0], Q[1] - P[1]), ux2 = (Q[0] - P[0]) / L, uz2 = (Q[1] - P[1]) / L;
+            const qn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(ux2, 0, uz2));
+            for (let t = 0; t < L; t += 250){ const l = Math.min(150, L - t), c = new THREE.Vector3(P[0] + ux2 * (t + l / 2), y, P[1] + uz2 * (t + l / 2));
+              const m = new THREE.Mesh(geo, mat); m.position.copy(c); m.quaternion.copy(qn); m.scale.set(2, l, 2); m.userData.l = l; over.add(m); patDash.push(m); } });
+        } 
         if (lbl && data.pattern.dot){ const D = toXZ(data.pattern.dot); over.add(label(lbl, '#ffffff', D[0], y + 40, D[1])); }
       }
       V.forEach(v => {
@@ -613,10 +622,10 @@
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
       F.model = aircraft(FP.ac); scene.add(F.model);
       ctl.hidden = true; hud.hidden = true; bar.hidden = false; fhud.hidden = false; bar.innerHTML = barHtml();
-      setCam(F.cam || 'chase'); syncBar(); F.last = performance.now(); window.dispatchEvent(new Event('resize'));
+      my.flying = true; overlays(); setCam(F.cam || 'chase'); syncBar(); F.last = performance.now(); window.dispatchEvent(new Event('resize'));
     }
     function flyEnd(){
-      if (!F.on) return; F.on = false; F.play = false;
+      if (!F.on) return; F.on = false; F.play = false; my.flying = false; overlays();
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); F.model = null; }
       bar.hidden = true; fhud.hidden = true; pit.hidden = true; ctl.hidden = false; hud.hidden = false;
       controls.enabled = true; controls.autoRotate = false; controls.minDistance = 40; camera.fov = 50; camera.updateProjectionMatrix(); fly(current);
@@ -648,6 +657,7 @@
         const eye = V3(0, 1.75, -1.3).applyQuaternion(tmpQ); camera.position.set(s.x + eye.x, s.y + eye.y, s.z + eye.z);
         tmpE.set(s.pitch - rad(5) + F.look.pitch, -s.h + F.look.yaw, -s.bank, 'YXZ'); camera.quaternion.setFromEuler(tmpE);
       }
+      for (const d of patDash){ const r = Math.max(.7, Math.min(9, camera.position.distanceTo(d.position) * .006)); d.scale.x = d.scale.z = r; }
       const agl = (s.alt - s.gnd) * FT, P = F.P;
       const where = s.toThr > 30 ? `${(s.toThr / NM).toFixed(1)} NM ${tx('to threshold', 'al umbral')}` : tx('on the runway', 'en la pista');
       const aglCls = agl < -1 ? 'bad' : (agl < 300 && s.toThr > NM) ? 'low' : '';
@@ -660,6 +670,11 @@
         F.look.yaw = Math.max(-Math.PI, Math.min(Math.PI, F.look.yaw + (e.clientX - drag.x) * k)); F.look.pitch = Math.max(rad(-60), Math.min(rad(45), F.look.pitch + (e.clientY - drag.y) * k));
         drag = { x: e.clientX, y: e.clientY }; });
       const up = () => { drag = null; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }
+    { // v1.25: a tap (no drag) on the view pauses or resumes the flight (Wayne)
+      let t0 = null; const el = renderer.domElement;
+      el.addEventListener('pointerdown', e => { t0 = F.on ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+      el.addEventListener('pointerup', e => { if (!t0 || !F.on) return; const moved = Math.hypot(e.clientX - t0.x, e.clientY - t0.y), dt = performance.now() - t0.t; t0 = null;
+        if (moved < 8 && dt < 350){ if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; syncBar(); } }); }
     my.flyPanel = openPanel; my.flyEnd = flyEnd;
     if (my.wantFly){ my.wantFly = false; openPanel(); }
 

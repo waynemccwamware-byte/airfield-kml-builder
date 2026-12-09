@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.30 (09-Dec-2026): the Peek eye button explains itself in a styled hover label that shows at once, on computers (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.29 (09-Dec-2026): runway-end edits get a multi-step Undo ("Undo (3)"), a "Reset runway ends" button next to Edit runway ends (back to OpenStreetMap's runway or the AFAC estimate; undoable), and a Peek eye button on the map (tap to hide the drawing, tap again to show; or press and hold) to see the satellite image under the runway line (Wayne, PPC). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.28 (09-Dec-2026): pattern terrain check on final: the 300 ft shrinks in step with the path (300 ft at the turn to final, 0 at the threshold) instead of v1.27's path height less 50 ft, which removed ordinary finals over gently rising ground (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.27 (09-Dec-2026; Wayne, LCS): Visual approaches on by default (off only if this device turned it off; the caution pop-up comes up when turning it back on); pattern terrain check per quadrant (midfield downwind → base → final → threshold, flown as Fly the approach flies it), 300 ft required, tapering on final to the path's height above the threshold less 50 ft; failing quadrants left out of the 2-D map, 3-D view and ForeFlight / Garmin output with a note; Fly the approach greys out straight-ins and patterns that fail the terrain checks (the visual-approach check now runs even with that box off). -->
@@ -349,6 +350,10 @@
   #btnResetEnds[hidden]{ display:none; }
   .map .leaflet-bar a.peek-btn{ display:flex; align-items:center; justify-content:center; }
   .map .leaflet-bar a.peek-btn.on{ background:#7fd6ee; color:#10141a; }
+  /* v1.30 (Wayne): the eye button explains itself on hover, at once (computers only; phones have no hover) */
+  @media (hover:hover){ .map .leaflet-bar a.peek-btn{ position:relative; }
+    .map .leaflet-bar a.peek-btn:hover::after{ content:attr(data-tip); position:absolute; left:calc(100% + 8px); top:-2px; width:max-content; max-width:240px;
+      white-space:normal; text-align:left; padding:6px 9px; border-radius:7px; background:rgba(16,20,26,.95); border:1px solid #3a4454; color:#fff; font:500 12px/1.35 'IBM Plex Sans', sans-serif; z-index:1000; pointer-events:none; box-shadow:0 2px 8px rgba(0,0,0,.4); } }
   .map .leaflet-bar a.big-btn{ display:flex; align-items:center; justify-content:center; }
   .map .leaflet-bar a.big-btn.on{ background:#7fd6ee; color:#10141a; }
   #xpFloat{ position:fixed; left:50%; bottom:max(14px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:3100;
@@ -672,7 +677,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.29</span>
+    <span class="ver mono">v1.30</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -1847,8 +1852,8 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     let xl = null; try { xl = xpLayer; } catch(e){}   // (xpLayer is declared further down the script)
     [overlay, xl].forEach(g => { if (!g) return; if (on) map.removeLayer(g); else if (!map.hasLayer(g)) g.addTo(map); });
     if (peekBtn){ peekBtn.innerHTML = on ? EYE_OFF : EYE; peekBtn.classList.toggle('on', on);
-      const lab = on ? tx('Show the drawing again', 'Mostrar de nuevo el dibujo') : tx('Peek: hide the drawing to see the map under it (tap, or press and hold)', 'Ver debajo: ocultar el dibujo para ver el mapa (toca, o mantén presionado)');
-      peekBtn.setAttribute('aria-label', lab); peekBtn.title = lab; peekBtn.setAttribute('aria-pressed', String(on)); }
+      const lab = on ? tx('Drawing hidden. Click to show it again.', 'Dibujo oculto. Haz clic para mostrarlo de nuevo.') : tx('Peek: hide the runway and other drawing to see the satellite image under it. Click to hide, click again to show, or press and hold.', 'Ver debajo: oculta la pista y el resto del dibujo para ver la imagen de satélite. Haz clic para ocultar y otra vez para mostrar, o mantén presionado.');
+      peekBtn.setAttribute('aria-label', lab); peekBtn.dataset.tip = lab; peekBtn.removeAttribute('title'); peekBtn.setAttribute('aria-pressed', String(on)); }   // v1.30: styled hover label (data-tip) instead of the slow native title
   }
   function setLock(on){
     mapLocked = !!on;

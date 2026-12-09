@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.34 (09-Dec-2026), via Netlify preview: 3-D view, Fly the approach and Edit runway ends buttons right under the map, above the legend and obstacle note (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.33 (09-Dec-2026), via Netlify preview: FAA obstacles — site/data/mx-obstacles.json (FAA Daily Digital Obstacle File, rows with country MX, refreshed weekly by .github/workflows/faa-obstacles.yml running tools/dof/build_obstacles.py); obstacles within 10 NM of the runway midpoint on the 2-D map (chart-style symbol, MSL with AGL in parentheses, details on hover) and as red/white striped towers in the 3-D view; legend item and an EN/ES note under the map with the count, the highest, the data date and the limited-coverage disclaimer (Wayne). Numbered v1.33 because v1.32 (detailed aircraft) is on its own branch. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.32 (09-Dec-2026): Fly the approach gets detailed aircraft at real size: a PA-28-181 Archer-style low wing and a 182S/T-style high wing (lofted fuselage, windows, cheatline, dihedral), flaps that come down in the pattern (10° abeam the threshold, middle notch on base, full on final; straight-in 10° then full at 3 NM), ailerons and elevator that move, nav lights, strobes, landing light, prop; Pilot view is now a 3-D cockpit (glareshield, panel with a live attitude display, windshield posts, side windows, the real wing in view) (Wayne). -->
 <!-- v1.31 (09-Dec-2026): Peek label says "other drawn elements" (Wayne). -->
@@ -684,7 +685,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.33</span>
+    <span class="ver mono">v1.34</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -772,12 +773,12 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         <h2 data-es="Vista previa; luego mándalo a tu EFB o simulador">Preview, then send to your EFB or sim</h2>
         <p class="embed-note" data-es="<b>Solo orientativo</b> · para conciencia situacional · no apto para navegación. Pista, circuito y aproximaciones visuales calculados con datos de la AFAC, OpenStreetMap y un modelo de terreno."><b>Advisory only</b> · for situational awareness · not for navigation. Runway, pattern and visual approaches worked out from AFAC, OpenStreetMap and a terrain model.</p>
         <div class="map" id="map" role="region" aria-label="Preview map of the airfield KML" data-es-aria-label="Mapa de vista previa del KML del aeródromo"></div>
-        <div class="legend" id="legend"></div>
-        <p class="obs-note" id="obsNote" hidden></p>
         <div class="map3d" id="map3d" hidden role="region" aria-label="3-D view of the airstrip"></div>
         <div class="actions"><button class="btn primary" id="btn3d" type="button" data-es="Vista 3-D">3-D view</button><button class="btn primary" id="btnFly" type="button" data-es="Volar la aproximación">Fly the approach</button><button class="btn" id="btnPick" type="button" data-es="Editar extremos de pista">Edit runway ends</button><button class="btn" id="btnResetEnds" type="button" hidden data-es="Restablecer extremos">Reset runway ends</button></div>
         <p class="hint" id="editHint" hidden data-es="Arrastra un extremo para ajustarlo, o toca el mapa dos veces para colocar ambos extremos de nuevo. Toca Listo al terminar.">Drag an end to adjust it, or tap the map twice to place both ends fresh. Tap Done when finished.</p>
         <p class="status" id="undoLine" hidden></p>
+        <div class="legend" id="legend"></div>
+        <p class="obs-note" id="obsNote" hidden></p>
         <div class="seg" role="tablist" aria-label="Where to send it" data-es-aria-label="A dónde mandarlo"><button type="button" role="tab" data-pane="paneEFB" class="on" aria-selected="true">ForeFlight / Garmin Pilot</button><button type="button" role="tab" data-pane="paneXP" aria-selected="false">X-Plane</button></div>
 
         <div class="pane" id="paneEFB" role="tabpanel">

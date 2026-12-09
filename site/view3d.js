@@ -13,6 +13,8 @@
      A "Ramp" view turns around the ramp. Pattern and visual approaches stay on the ForeFlight tab (as on the 2-D map, v0.84).
    - open() on the same runway only redraws the overlays (tab switch, objects added or turned), keeping the camera.
    Terrain: Terrain Tiles on AWS via netlify/functions/terrain.js. Imagery: Esri World Imagery. three.js r128 + OrbitControls.
+   v1.25 (09-Dec-2026, Wayne): Fly the approach — straight-in 5 / 3 / 1 NM or left / right pattern from the 45° entry, low- or
+   high-wing aircraft, groundspeed 75 / 100 / 125 kt, playback 1× / 2× / 4×, chase / orbit / pilot views, readout (see flyStep).
    Advisory only: a picture, not for navigation.
    window.View3D.open(box, data) / close(). data = { a, b, labA, labB, widthM, rwys:[{poly, color}], aprons:[pts],
    taxi:[{pts, closed}], hangars:[pts], satZ, pattern, visuals, xp: null | { spot, ramp, objs:[{id, lat, lon, hdg, box}],
@@ -427,14 +429,228 @@
     const size = () => { place(); const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(size); ro.observe(box);
     let sharp = '';
-    my.update = d => { data = d; geom(); cau.hidden = !V.length; place(); overlays(); const was = current; viewButtons(); if (was !== current) fly(current); };
+    my.update = d => { if (my.flyEnd) my.flyEnd(); data = d; geom(); cau.hidden = !V.length; place(); overlays(); const was = current; viewButtons(); if (was !== current) fly(current); };
     geom(); cau.hidden = !V.length; viewButtons(); overlays(); size(); fly('ov');
+
+    // ---------- v1.25: Fly the approach (Wayne, 09-Dec-2026) ----------
+    // A straight-in from 5, 3 or 1 NM on the 3° path, or a left or right pattern from the 45° entry to midfield downwind,
+    // flown at a chosen groundspeed (calm wind), with 30° bank turns, a flare and rollout. Chase, orbit and pilot's views.
+    // Advisory only: a picture for getting to know the airstrip, not navigation or training.
+    const KT = 0.514444, G0 = 9.80665, TAN3 = Math.tan(rad(3));
+    const FP = { rw: 0, kind: 'L', ac: 'low', gs: 100 };
+    try { Object.assign(FP, JSON.parse(localStorage.getItem('mxFly') || '{}')); } catch (e){}
+    const saveFP = () => { try { localStorage.setItem('mxFly', JSON.stringify(FP)); } catch (e){} };
+    const F = { on: false, play: false, t: 0, rate: 1, cam: 'chase', P: null, last: 0, model: null, prev: null, drag: false };
+    const panel = document.createElement('div'); panel.className = 'v3-fp'; panel.hidden = true; box.appendChild(panel);
+    const bar = document.createElement('div'); bar.className = 'v3-fbar'; bar.hidden = true; bar.setAttribute('data-ggp-fab-avoid', ''); box.appendChild(bar);   // the Feedback button lifts clear of it
+    const fhud = document.createElement('div'); fhud.className = 'v3-fhud'; fhud.hidden = true; box.appendChild(fhud);
+    const pit = document.createElement('div'); pit.className = 'v3-pit'; pit.hidden = true; box.appendChild(pit);
+    const ctl = box.querySelector('.v3-ctl');
+    const ends = () => [{ id: data.labA || tx('end A', 'extremo A'), T: A, d: [ux, uz] }, { id: data.labB || tx('end B', 'extremo B'), T: B, d: [-ux, -uz] }]
+      .map(e => ({ ...e, v: V.find(v => v.id === e.id && v.p && Math.hypot(v.p[0] - e.T[0], v.p[1] - e.T[1]) < 400) || null }));
+    const PH = { entry: tx('45° entry', 'entrada a 45°'), downwind: tx('downwind', 'tramo a favor del viento'), base: tx('base', 'tramo básico'), final: tx('final', 'final'), flare: tx('flare', 'enderezada'), rollout: tx('rollout', 'carrera de aterrizaje') };
+    const fmtT = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+    // corners with turns of radius r (smaller where the legs are short): samples every ~5 m
+    function samplePath(pts, phases, r){
+      const out = [], n = pts.length, U = [];
+      for (let i = 0; i < n - 1; i++){ const dx = pts[i+1][0] - pts[i][0], dz = pts[i+1][1] - pts[i][1], L = Math.hypot(dx, dz); U.push({ ux: dx / L, uz: dz / L, L }); }
+      const cut = new Array(n).fill(0), arcs = [];
+      for (let i = 1; i < n - 1; i++){ const a = U[i-1], b = U[i], cr = a.ux * b.uz - a.uz * b.ux, dt = Math.max(-1, Math.min(1, a.ux * b.ux + a.uz * b.uz)), th = Math.acos(dt);
+        if (th < 1e-3){ arcs[i] = null; continue; }
+        let t = r * Math.tan(th / 2); t = Math.min(t, i - 1 === 0 ? a.L * .9 : a.L / 2, i + 1 === n - 1 ? b.L * .9 : b.L / 2);
+        const re = t / Math.tan(th / 2); cut[i] = t; arcs[i] = { th, cr, re, t }; }
+      const push = (x, z, ph, re, sg) => out.push({ x, z, ph, bank: re ? sg * Math.atan(1 / re) : 0, re });   // bank finished later with the speed
+      for (let i = 0; i < n - 1; i++){
+        const u = U[i], s0 = cut[i], s1 = u.L - cut[i+1], m = Math.max(1, Math.ceil((s1 - s0) / 5));
+        for (let k = 0; k < m; k++){ const s = s0 + (s1 - s0) * k / m; push(pts[i][0] + u.ux * s, pts[i][1] + u.uz * s, phases[i]); }
+        const a = arcs[i+1];
+        if (a){ const P = pts[i+1], b = U[i+1], bx = b.ux - u.ux, bz = b.uz - u.uz, bl = Math.hypot(bx, bz), dc = a.re / Math.cos(a.th / 2);
+          const c = [P[0] + bx / bl * dc, P[1] + bz / bl * dc], S1 = [P[0] - u.ux * a.t, P[1] - u.uz * a.t], a0 = Math.atan2(S1[1] - c[1], S1[0] - c[0]), sg = Math.sign(a.cr);
+          const mm = Math.max(2, Math.ceil(a.re * a.th / 5));
+          for (let k = 0; k < mm; k++){ const an = a0 + sg * a.th * k / mm; push(c[0] + Math.cos(an) * a.re, c[1] + Math.sin(an) * a.re, phases[i+1], a.re, sg); } }
+      }
+      const L = pts[n-1]; push(L[0], L[1], phases[n-2]);
+      let s = 0; out.forEach((p, i) => { if (i) s += Math.hypot(p.x - out[i-1].x, p.z - out[i-1].z); p.s = s; });
+      return out;
+    }
+
+    function buildFlight(){
+      const E = ends()[FP.rw] || ends()[0], T = E.T, d = E.d, v = FP.gs * KT, r = v * v / (G0 * Math.tan(rad(30)));
+      const thrH = hAt(T[0], T[1]), refH = E.v && E.v.thrFt != null ? E.v.thrFt / FT : thrH;
+      const RL = len, at = (k, n = [0, 0], w = 0) => [T[0] + d[0] * k + n[0] * w, T[1] + d[1] * k + n[1] * w];
+      const xTD = Math.min(300, RL * .3), xStop = Math.max(xTD + 20, RL - 30);
+      let pts, ph, sAbeamPt = null, tpaM = data.tpaM != null ? data.tpaM : (hAt(A[0], A[1]) + hAt(B[0], B[1])) / 2 + 1000 / FT;
+      const straight = !(FP.kind === 'L' || FP.kind === 'R');
+      if (straight){
+        const k = +FP.kind * NM; pts = [at(-k), at(0), at(xTD), at(xStop)]; ph = ['final', 'flare', 'rollout'];
+      } else {
+        const W = (data.patW || .5) * NM, sgn = FP.kind === 'L' ? 1 : -1, n = [d[1] * sgn, -d[0] * sgn];   // left of the landing direction: (uz, -ux)
+        const M = at(RL / 2, n, W), c45 = Math.SQRT1_2, e = [-d[0] * c45 - n[0] * c45, -d[1] * c45 - n[1] * c45], L45 = 1.5 * NM, Fd = Math.min(2 * NM, Math.max(W, ((tpaM - refH - 50 / FT) * FT / 400 * NM - W) / 2 + .1 * NM));   // downwind extended so the descent from abeam the threshold is about 400 ft/NM
+        const E0 = [M[0] - e[0] * L45, M[1] - e[1] * L45];
+        pts = [E0, M, at(-Fd, n, W), at(-Fd), at(0), at(xTD), at(xStop)]; ph = ['entry', 'downwind', 'base', 'final', 'flare', 'rollout'];
+        sAbeamPt = at(0, n, W);
+      }
+      const P = samplePath(pts, ph, r);
+      // where the threshold, touchdown and the abeam point fall on the path
+      const near = (Q, from = 0) => { let b = from, bd = 1e12; for (let i = from; i < P.length; i++){ const dd = Math.hypot(P[i].x - Q[0], P[i].z - Q[1]); if (dd < bd){ bd = dd; b = i; } } return b; };
+      const iT = near(T), sT = P[iT].s, iTD = near(at(xTD), iT), sTD = P[iTD].s, sAb = sAbeamPt ? P[near(sAbeamPt)].s : 0;
+      const tch = 50 / FT, hermite = x => { const u = Math.max(0, Math.min(1, x / xTD)), m0 = -TAN3 * xTD; return (2*u**3 - 3*u**2 + 1) * tch + (u**3 - 2*u**2 + u) * m0; };
+      P.forEach(p => {
+        const toThr = sT - p.s, gnd = hAt(p.x, p.z);
+        if (p.s <= sT){
+          const blend = Math.max(0, Math.min(1, 1 - toThr / NM)) * (thrH - refH);
+          if (straight) p.alt = refH + tch + toThr * TAN3 + blend;
+          else p.alt = p.s <= sAb ? tpaM : tpaM + (refH + tch + blend - tpaM) * (p.s - sAb) / Math.max(1, sT - sAb);
+        } else if (p.s <= sTD) p.alt = gnd + hermite(p.s - sT);
+        else p.alt = gnd;
+        p.gnd = gnd; p.toThr = toThr;
+      });
+      // speed: the chosen groundspeed to the threshold, 90 % of it at touchdown, then braking to a stop near the far end
+      const vTD = v * .9, aB = Math.max(1.2, vTD * vTD / (2 * Math.max(30, P[P.length - 1].s - sTD)));
+      P.forEach(p => { p.v = p.s <= sT ? v : p.s <= sTD ? v - (v - vTD) * (p.s - sT) / Math.max(1, sTD - sT) : Math.max(1.5, Math.sqrt(Math.max(0, vTD * vTD - 2 * aB * (p.s - sTD)))); });
+      // stop the run once the aircraft is down to a walking pace (no long creep on a long runway)
+      const iStop = P.findIndex(p => p.s > sTD && p.v <= 2.5); if (iStop > 0) P.length = iStop + 1;
+      let t = 0; P.forEach((p, i) => { if (i){ const q = P[i-1]; t += (p.s - q.s) / ((p.v + q.v) / 2); } p.t = t; });
+      // heading (unwrapped), bank (coordinated: tan φ = v² / g r, eased in and out over about a second), climb angle, vertical speed
+      let prevH = null; P.forEach((p, i) => { const q = P[Math.min(P.length - 1, i + 1)], o = P[Math.max(0, i - 1)]; let h = Math.atan2(q.x - o.x, -(q.z - o.z));
+        if (prevH != null){ while (h - prevH > Math.PI) h -= 2 * Math.PI; while (h - prevH < -Math.PI) h += 2 * Math.PI; } p.h = prevH = h;
+        p.bank0 = p.re ? Math.sign(p.bank) * Math.atan(p.v * p.v / (G0 * p.re)) : 0; });
+      const win = Math.max(2, Math.round(v * 1.0 / 5));
+      P.forEach((p, i) => { let s = 0, c = 0; for (let k = i - win; k <= i + win; k++){ if (k >= 0 && k < P.length){ s += P[k].bank0; c++; } } p.bank = s / c; });
+      P.forEach((p, i) => { const q = P[Math.min(P.length - 1, i + 1)], o = P[Math.max(0, i - 1)], ds = Math.max(.1, q.s - o.s), dtt = Math.max(.01, q.t - o.t);
+        p.gam = Math.atan2(q.alt - o.alt, ds); p.vs = (q.alt - o.alt) / dtt * FT * 60;
+        const fl = p.s > sT && p.s <= sTD ? (p.s - sT) / Math.max(1, sTD - sT) : 0;
+        p.pitch = p.s > sTD ? rad(1) : p.gam + rad(2 + 5 * fl); });
+      const name = straight ? (ES ? `final de ${FP.kind} NM` : `${FP.kind} NM final`) : (FP.kind === 'L' ? tx('left traffic', 'tránsito por la izquierda') : tx('right traffic', 'tránsito por la derecha'));
+      return { P, T: P[P.length - 1].t, sT, E, name };
+    }
+
+    // a simple aircraft, nose toward -z, wheels at y = 0 (a DA40-ish low wing or a 172-ish high wing; about 8 m long, 11 m span)
+    function aircraft(kind){
+      const g = new THREE.Group(), w = L_(0xf4f4f2), bl = L_(0x2a5ea8), dk = L_(0x30363d), wy = kind === 'high' ? 2.25 : .85;
+      const f = part(new THREE.CylinderGeometry(.62, .22, 7.6, 12), w, 0, 1.3, .3); f.rotation.x = Math.PI / 2; g.add(f);
+      g.add(part(new THREE.SphereGeometry(.62, 12, 8), w, 0, 1.3, -3.45));
+      g.add(part(new THREE.BoxGeometry(1.15, .75, 2.2), L_(0x4a6a86, { transparent: true, opacity: .85 }), 0, kind === 'high' ? 1.75 : 1.85, -1.1));
+      const wing = part(new THREE.BoxGeometry(11.2, .16, 1.55), w, 0, wy, -1.0); g.add(wing);
+      g.add(part(new THREE.BoxGeometry(11.24, .17, .22), bl, 0, wy, -.32));
+      g.add(part(new THREE.BoxGeometry(3.6, .1, .9), w, 0, 1.45, 3.5));
+      g.add(part(new THREE.BoxGeometry(.12, 1.6, 1.1), bl, 0, 2.2, 3.55));
+      if (kind === 'high') for (const sx of [-1, 1]){ const s = part(new THREE.BoxGeometry(.08, .08, 2.4), dk, sx * 1.6, 1.55, -.9); s.rotation.z = sx * .95; s.rotation.y = 0; g.add(s); }
+      for (const sx of [-1.15, 1.15]) g.add(part(new THREE.BoxGeometry(.14, .9, .14), dk, sx, .45, -.4));
+      g.add(part(new THREE.BoxGeometry(.14, .9, .14), dk, 0, .45, -3.0));
+      const prop = new THREE.Mesh(new THREE.CircleGeometry(.95, 20), new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: .25, side: THREE.DoubleSide })); prop.position.set(0, 1.3, -4.1); g.add(prop);
+      const nav = (c, x) => { const m = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, wy, -1.0); g.add(m); };
+      nav(0xff3030, -5.65); nav(0x30ff60, 5.65);
+      g.rotation.order = 'YXZ'; return g;
+    }
+
+    function panelHtml(){
+      const E = ends(), bt = (k, val, t) => `<button type="button" data-k="${k}" data-val="${val}" aria-pressed="${String(FP[k]) === String(val)}">${t}</button>`;
+      // terrain check for this choice: the pattern's lowest clearance (entry, downwind, base); finals are covered by the visual-approach check
+      let clr = ''; try { const Q = buildFlight(), lo = Q.P.filter(p => p.ph === 'entry' || p.ph === 'downwind' || p.ph === 'base').reduce((m, p) => (p.alt - p.gnd) < m.c ? { c: p.alt - p.gnd, p } : m, { c: 1e9, p: null });
+        if (lo.p){ const c = r10(lo.c * FT), where = `${PH[lo.p.ph] || lo.p.ph}, ${(lo.p.toThr / NM).toFixed(1)} NM ${tx('to threshold', 'al umbral')}`;
+          clr = `<p class="v3-fp-clr ${c < 0 ? 'bad' : c < 500 ? 'low' : ''}">${c < 0 ? (ES ? `<b>El terreno está ${fmt(-c)} ft por encima</b> de esta trayectoria (${where}): el avión lo atraviesa.` : `<b>Terrain is ${fmt(-c)} ft above</b> this path (${where}): the aircraft flies through it.`) : (ES ? `Menor margen sobre el terreno en el circuito: ${fmt(c)} ft (${where}).` : `Lowest terrain clearance in the pattern: ${fmt(c)} ft (${where}).`)}</p>`; } } catch (er){}
+      const e = E[FP.rw] || E[0], warn = e.v && (e.v.pen != null || !e.v.len) ? `<p class="v3-fp-warn">${ES ? `Mexican Airstrips quitó la aproximación visual de RWY ${e.id} por el terreno. El vuelo muestra por qué.` : `Mexican Airstrips removed RWY ${e.id}'s visual approach because of terrain. The flight shows why.`}</p>` : '';
+      return `<div class="v3-fp-box"><h3>${tx('Fly the approach', 'Volar la aproximación')}</h3>
+        <div class="v3-fp-row"><span>${tx('Runway', 'Pista')}</span>${E.map((x, i) => bt('rw', i, 'RWY ' + x.id)).join('')}</div>
+        <div class="v3-fp-row"><span>${tx('Pattern', 'Circuito')}</span>${bt('kind', 'L', tx('Left traffic', 'Izquierda'))}${bt('kind', 'R', tx('Right traffic', 'Derecha'))}<em>${tx('from the 45° entry', 'desde la entrada a 45°')}</em></div>
+        <div class="v3-fp-row"><span>${tx('Straight-in', 'Directa')}</span>${bt('kind', '5', tx('5 NM final', 'Final 5 NM'))}${bt('kind', '3', tx('3 NM', '3 NM'))}${bt('kind', '1', tx('1 NM', '1 NM'))}</div>
+        <div class="v3-fp-row"><span>${tx('Aircraft', 'Avión')}</span>${bt('ac', 'low', tx('Low-wing', 'Ala baja'))}${bt('ac', 'high', tx('High-wing', 'Ala alta'))}</div>
+        <div class="v3-fp-row"><span>${tx('Groundspeed', 'Vel. sobre el suelo')}</span>${bt('gs', 75, '75 kt')}${bt('gs', 100, '100 kt')}${bt('gs', 125, '125 kt')}</div>
+        ${clr}${warn}<p class="v3-fp-note">${tx('Calm wind, 30° bank turns, 3° path to 50 ft over the threshold; the pattern at TPA, descending from abeam the threshold. <b>Advisory only:</b> a picture for getting to know the airstrip, not for navigation or training. Terrain and imagery are approximate.', 'Viento en calma, virajes a 30° de inclinación, trayectoria de 3° hasta 50 ft sobre el umbral; el circuito a la TPA, descendiendo desde el través del umbral. <b>Solo orientativa:</b> una imagen para conocer la pista, no para navegación ni entrenamiento. Terreno e imágenes son aproximados.')}</p>
+        <div class="v3-fp-act"><button type="button" class="go" data-go="1">${tx('Fly', 'Volar')}</button><button type="button" data-go="0">${tx('Cancel', 'Cancelar')}</button></div></div>`;
+    }
+    function openPanel(){ if (F.on) flyEnd(); if (FP.rw >= ends().length) FP.rw = 0; panel.innerHTML = panelHtml(); panel.hidden = false; }
+    panel.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.go){ panel.hidden = true; if (b.dataset.go === '1') flyStart(); return; }
+      const k = b.dataset.k, v = b.dataset.val; FP[k] = k === 'rw' || k === 'gs' ? +v : v; saveFP(); panel.innerHTML = panelHtml(); });
+
+    function barHtml(){
+      const b = (k, v, t) => `<button type="button" data-${k}="${v}" aria-pressed="${String(F[k]) === String(v)}">${t}</button>`;
+      return `<div class="v3-grp"><button type="button" class="pp" data-pp="1">${F.play ? '❚❚' : '▶'}</button></div>
+        <input type="range" min="0" max="1000" step="1" value="0" aria-label="${tx('Position along the approach', 'Posición en la aproximación')}"><span class="v3-ft">0:00</span>
+        <div class="v3-grp">${b('rate', 1, '1×')}${b('rate', 2, '2×')}${b('rate', 4, '4×')}</div>
+        <div class="v3-grp">${b('cam', 'chase', tx('Chase', 'Seguir'))}${b('cam', 'orbit', tx('Orbit', 'Orbitar'))}${b('cam', 'pilot', tx('Pilot', 'Piloto'))}</div>
+        <div class="v3-grp"><button type="button" data-redo="1">${tx('Change', 'Cambiar')}</button><button type="button" data-end="1">${tx('End', 'Terminar')}</button></div>`;
+    }
+    bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.pp){ if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; }
+      else if (b.dataset.rate) F.rate = +b.dataset.rate;
+      else if (b.dataset.cam) setCam(b.dataset.cam);
+      else if (b.dataset.end){ flyEnd(); return; }
+      else if (b.dataset.redo){ openPanel(); return; }
+      bar.innerHTML = barHtml(); syncBar(); });
+    bar.addEventListener('input', e => { if (e.target.type === 'range'){ F.t = +e.target.value / 1000 * F.P.T; F.drag = true; } });
+    bar.addEventListener('change', e => { if (e.target.type === 'range') F.drag = false; });
+    const syncBar = () => { const r = bar.querySelector('input[type=range]'); if (r && !F.drag) r.value = Math.round(F.t / F.P.T * 1000);
+      const s = bar.querySelector('.v3-ft'); if (s) s.textContent = `${fmtT(F.t)} / ${fmtT(F.P.T)}`;
+      const pp = bar.querySelector('.pp'); if (pp) pp.textContent = F.play ? '❚❚' : '▶'; };
+
+    function setCam(c){
+      F.cam = c; controls.enabled = c === 'orbit'; F.snap = true;
+      camera.fov = c === 'pilot' ? 62 : 50; camera.updateProjectionMatrix();
+      pit.hidden = c !== 'pilot'; pit.className = 'v3-pit ' + FP.ac;
+      if (F.model) F.model.visible = c !== 'pilot';
+      if (c === 'orbit'){ const s = state(); const side = [Math.cos(s.h), Math.sin(s.h)];
+        controls.target.set(s.x, s.y + 1.5, s.z); camera.position.set(s.x + side[0] * 70, s.y + 28, s.z + side[1] * 70); F.prev = new THREE.Vector3(s.x, s.y, s.z); controls.update(); }
+    }
+    function flyStart(){
+      F.P = buildFlight(); F.t = 0; F.play = true; F.on = true; F.rate = F.rate || 1;
+      if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+      F.model = aircraft(FP.ac); scene.add(F.model);
+      ctl.hidden = true; hud.hidden = true; bar.hidden = false; fhud.hidden = false; bar.innerHTML = barHtml();
+      setCam(F.cam || 'chase'); syncBar(); F.last = performance.now(); window.dispatchEvent(new Event('resize'));
+    }
+    function flyEnd(){
+      if (!F.on) return; F.on = false; F.play = false;
+      if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); F.model = null; }
+      bar.hidden = true; fhud.hidden = true; pit.hidden = true; ctl.hidden = false; hud.hidden = false;
+      controls.enabled = true; camera.fov = 50; camera.updateProjectionMatrix(); fly(current);
+    }
+    // the aircraft's state at time F.t, interpolated between samples
+    function state(){
+      const P = F.P.P, t = Math.max(0, Math.min(F.P.T, F.t)); let lo = 0, hi = P.length - 1;
+      while (hi - lo > 1){ const m = (lo + hi) >> 1; if (P[m].t <= t) lo = m; else hi = m; }
+      const a = P[lo], b = P[hi], f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0, l = (k) => a[k] + (b[k] - a[k]) * f;
+      return { x: l('x'), z: l('z'), alt: l('alt'), y: Y(l('alt')) + LIFT, h: l('h'), bank: l('bank'), pitch: l('pitch'), v: l('v'), vs: l('vs'), toThr: l('toThr'), gnd: l('gnd'), ph: (f < .5 ? a : b).ph || 'final', s: l('s') };
+    }
+    const tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ'), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    function flyStep(now){
+      const dt = Math.min(.1, (now - F.last) / 1000); F.last = now;
+      if (F.play && !F.drag){ F.t += dt * F.rate; if (F.t >= F.P.T){ F.t = F.P.T; F.play = false; } }
+      const s = state(), m = F.model;
+      m.position.set(s.x, s.y, s.z); m.rotation.set(s.pitch, -s.h, -s.bank);
+      tmpE.set(s.pitch, -s.h, -s.bank, 'YXZ'); tmpQ.setFromEuler(tmpE);
+      const fwd = V3(0, 0, -1).applyQuaternion(tmpQ), k = F.snap ? 1 : 1 - Math.exp(-dt * 3.5); F.snap = false;
+      if (F.cam === 'chase'){
+        const hz = V3(Math.sin(s.h), 0, -Math.cos(s.h)), want = V3(s.x - hz.x * 42, s.y + 11, s.z - hz.z * 42), look = V3(s.x + hz.x * 30, s.y + 1, s.z + hz.z * 30);
+        camera.position.lerp(want, k); const gy = Y(hAt(camera.position.x, camera.position.z)) + 4; if (camera.position.y < gy) camera.position.y = gy;
+        camera.lookAt(look); m.scale.setScalar(1);
+      } else if (F.cam === 'pilot'){
+        const eye = V3(0, 1.75, -1.3).applyQuaternion(tmpQ); camera.position.set(s.x + eye.x, s.y + eye.y, s.z + eye.z);
+        tmpE.set(s.pitch - rad(5), -s.h, -s.bank, 'YXZ'); camera.quaternion.setFromEuler(tmpE);
+      } else {
+        const p = V3(s.x, s.y, s.z); if (F.prev){ const dv = p.clone().sub(F.prev); camera.position.add(dv); controls.target.add(dv); } F.prev = p;
+        controls.update(); const gy = Y(hAt(camera.position.x, camera.position.z)) + 6; if (camera.position.y < gy) camera.position.y = gy;
+        m.scale.setScalar(Math.max(1, camera.position.distanceTo(p) / 220));
+      }
+      const agl = (s.alt - s.gnd) * FT, P = F.P;
+      const where = s.toThr > 30 ? `${(s.toThr / NM).toFixed(1)} NM ${tx('to threshold', 'al umbral')}` : tx('on the runway', 'en la pista');
+      const aglCls = agl < -1 ? 'bad' : (agl < 300 && s.toThr > NM) ? 'low' : '';
+      fhud.innerHTML = `<b>RWY ${P.E.id} · ${P.name}</b> · ${PH[s.ph] || s.ph}<br>GS ${Math.round(s.v / KT)} kt · VS ${s.vs > -20 && s.vs < 20 ? 0 : fmt(r10(s.vs))} fpm<br>${fmt(r10(s.alt * FT))}' MSL · <span class="${aglCls}">${agl < -1 ? tx('TERRAIN', 'TERRENO') : fmt(r10(Math.max(0, agl))) + "' AGL"}</span><br>${where}`;
+      syncBar();
+    }
+    my.flyPanel = openPanel; my.flyEnd = flyEnd;
+    if (my.wantFly){ my.wantFly = false; openPanel(); }
+
     let raf = 0;
-    const loop = () => { if (!my.alive) return; controls.update();
-      const g = Y(hAt(camera.position.x, camera.position.z)) + 8; if (camera.position.y < g) camera.position.y = g;   // never under the ground
+    const loop = (now) => { if (!my.alive) return;
+      if (F.on) flyStep(now || performance.now());
+      else { controls.update(); const g = Y(hAt(camera.position.x, camera.position.z)) + 8; if (camera.position.y < g) camera.position.y = g; }   // never under the ground
       if (far) far.visible = Math.hypot(camera.position.x - mid[0], camera.position.z - mid[1]) > 2000;
       hud.textContent = `${tx('eye', 'ojo')} ${fmt(camera.position.y / EX * FT)}' MSL${sharp}`;
-      north.style.transform = `rotate(${(-Math.atan2(controls.target.x - camera.position.x, camera.position.z - controls.target.z)) * 180 / Math.PI}deg)`;
+      { const dir = new THREE.Vector3(); camera.getWorldDirection(dir); north.style.transform = `rotate(${(-Math.atan2(dir.x, -dir.z)) * 180 / Math.PI}deg)`; }
       renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
     loop();
     my.dispose = () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); renderer.dispose(); };
@@ -452,5 +668,7 @@
   }
 
   function close(){ if (!S) return; S.alive = false; try { S.dispose && S.dispose(); } catch(e){} S.box.innerHTML = ''; S = null; }
-  window.View3D = { open, close };
+  // v1.25: open the Fly the approach panel (after open() has built the scene, or as soon as it does)
+  function flyPanel(){ if (S && S.flyPanel) S.flyPanel(); else if (S) S.wantFly = true; }
+  window.View3D = { open, close, flyPanel };
 })();

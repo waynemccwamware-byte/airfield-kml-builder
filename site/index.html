@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.25 (09-Dec-2026, Netlify preview first): "Fly the approach" button next to 3-D view: pick the runway, a left or right pattern from the 45° entry or a 5 / 3 / 1 NM straight-in, low- or high-wing aircraft and groundspeed 75 / 100 / 125 kt; the 3-D view then flies it (calm wind, 30° bank turns, 3° path, flare and rollout) with play / pause, scrub, 1× / 2× / 4×, chase / orbit / pilot views and a readout (GS, VS, MSL, AGL, distance to threshold). Advisory only (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.24 (09-Dec-2026): in the install steps and the amber "Before you fly" box, plain text is muted gray so the bold key words (white in the steps, amber in the box) stand out (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.23 (09-Dec-2026): short-form ForeFlight / Garmin Pilot install steps right under the Open buttons (full text stays in How this works, with a link to open it); the separate "Sent this airstrip before?" line dropped and the amber box's Finish-the-install bullet shortened, since the short form covers both (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.22 (08-Dec-2026): the empty status line under the ForeFlight tab collapses, so no extra space above "How this works, sources and options" (Wayne). -->
@@ -273,6 +274,34 @@
   .v3-ctl button[aria-pressed=true]{ background:rgba(20,40,52,.92); border-color:#33d1ff; }
   .v3-north{ position:absolute; left:10px; top:44px; width:40px; height:40px; pointer-events:none; z-index:2; transform-origin:50% 50%; }
   .v3-north svg{ display:block; }
+  /* v1.25: Fly the approach */
+  .v3-fp{ position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center; padding:10px; background:rgba(10,12,16,.45); }
+  .v3-fp[hidden], .v3-fbar[hidden], .v3-fhud[hidden], .v3-pit[hidden], .v3-ctl[hidden], .v3-hud[hidden]{ display:none; }
+  .v3-fp-box{ width:100%; max-width:470px; max-height:100%; overflow:auto; background:rgba(22,28,36,.97); border:1px solid var(--bezel-hi); border-radius:10px; padding:12px 14px; }
+  .v3-fp-box h3{ margin:0 0 8px; font-size:15px; color:var(--text-primary); }
+  .v3-fp-row{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 7px; }
+  .v3-fp-row > span{ width:92px; font-size:12px; color:var(--text-muted); }
+  .v3-fp-row em{ font-size:11.5px; color:var(--text-muted); font-style:normal; }
+  .v3-fp button, .v3-fbar button{ min-height:36px; padding:0 11px; border-radius:8px; border:1px solid #3a4454; background:rgba(16,20,26,.85); color:#33d1ff; font:600 13px 'IBM Plex Sans', sans-serif; cursor:pointer; }
+  .v3-fp button[aria-pressed=true], .v3-fbar button[aria-pressed=true]{ background:rgba(20,40,52,.95); border-color:#33d1ff; }
+  .v3-fp-note{ margin:6px 0 8px; font-size:11.5px; line-height:1.4; color:var(--text-muted); } .v3-fp-note b{ color:#ffb000; }
+  .v3-fp-clr{ margin:4px 0; font-size:12px; color:var(--text-muted); } .v3-fp-clr.low{ color:#ffb000; } .v3-fp-clr.bad{ color:#ff8a75; } .v3-fp-clr b{ color:inherit; }
+  .v3-fp-warn{ margin:4px 0; font-size:12px; color:#ff8a75; }
+  .v3-fp-act{ display:flex; gap:8px; justify-content:flex-end; }
+  .v3-fp button.go{ color:#1a1200; background:#ffb000; border-color:#ffb000; min-width:90px; }
+  .v3-fbar{ position:absolute; left:8px; right:8px; bottom:8px; z-index:3; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px; border-radius:10px; background:rgba(10,12,16,.6); }
+  .v3-fbar .v3-grp{ gap:4px; }
+  .v3-fbar input[type=range]{ flex:1 1 140px; min-width:120px; accent-color:#33d1ff; }
+  .v3-fbar .pp{ min-width:44px; color:#ffb000; }
+  @media (max-width:600px){ .v3-fbar{ padding-right:54px; } }   /* room for the Feedback button */
+  .v3-ft{ font:600 12px 'IBM Plex Mono', monospace; color:#fff; min-width:82px; }
+  .v3-fhud{ position:absolute; right:8px; top:44px; z-index:3; padding:6px 9px; border-radius:8px; background:rgba(10,12,16,.72); font:500 12px/1.5 'IBM Plex Mono', monospace; color:#fff; pointer-events:none; max-width:calc(100% - 70px); }
+  .v3-fhud b{ color:#33d1ff; font-weight:600; } .v3-fhud .low{ color:#ffb000; } .v3-fhud .bad{ color:#ff5a4a; font-weight:700; }
+  /* pilot's view: a glare shield, and the wing at the bottom (low wing) or top (high wing) corners */
+  .v3-pit{ position:absolute; inset:0; z-index:1; pointer-events:none; }
+  .v3-pit::before{ content:''; position:absolute; left:-5%; right:-5%; bottom:0; height:22%; background:#1c2026; border-radius:50% 50% 0 0 / 34% 34% 0 0; box-shadow:0 -2px 0 #2a2f36; }
+  .v3-pit.low::after{ content:''; position:absolute; left:0; right:0; bottom:14%; height:9%; background:linear-gradient(100deg, #e9e9e6 0 9%, transparent 9.2% 90.8%, #e9e9e6 91% 100%); clip-path:polygon(0 30%, 10% 0, 10% 100%, 0 100%, 100% 100%, 90% 100%, 90% 0, 100% 30%); }
+  .v3-pit.high::after{ content:''; position:absolute; left:0; right:0; top:0; height:15%; background:linear-gradient(180deg, #d9d9d5, #bdbdb8); clip-path:polygon(0 0, 100% 0, 100% 55%, 82% 30%, 18% 30%, 0 55%); }
   .v3-hud{ position:absolute; right:10px; top:44px; font:600 12px 'IBM Plex Mono', monospace; color:#fff; text-shadow:0 0 3px #000, 0 0 3px #000; pointer-events:none; z-index:2; }
   /* v0.67: visual approaches */
   .vis-fix i{ position:absolute; left:1px; top:1px; width:10px; height:10px; background:#ffb000; border:1px solid #000; transform:rotate(45deg); }
@@ -632,7 +661,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.24</span>
+    <span class="ver mono">v1.25</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -722,7 +751,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         <div class="map" id="map" role="region" aria-label="Preview map of the airfield KML" data-es-aria-label="Mapa de vista previa del KML del aeródromo"></div>
         <div class="legend" id="legend"></div>
         <div class="map3d" id="map3d" hidden role="region" aria-label="3-D view of the airstrip"></div>
-        <div class="actions"><button class="btn primary" id="btn3d" type="button" data-es="Vista 3-D">3-D view</button><button class="btn" id="btnPick" type="button" data-es="Editar extremos de pista">Edit runway ends</button></div>
+        <div class="actions"><button class="btn primary" id="btn3d" type="button" data-es="Vista 3-D">3-D view</button><button class="btn primary" id="btnFly" type="button" data-es="Volar la aproximación">Fly the approach</button><button class="btn" id="btnPick" type="button" data-es="Editar extremos de pista">Edit runway ends</button></div>
         <p class="hint" id="editHint" hidden data-es="Arrastra un extremo para ajustarlo, o toca el mapa dos veces para colocar ambos extremos de nuevo. Toca Listo al terminar.">Drag an end to adjust it, or tap the map twice to place both ends fresh. Tap Done when finished.</p>
         <p class="status" id="undoLine" hidden></p>
         <div class="seg" role="tablist" aria-label="Where to send it" data-es-aria-label="A dónde mandarlo"><button type="button" role="tab" data-pane="paneEFB" class="on" aria-selected="true">ForeFlight / Garmin Pilot</button><button type="button" role="tab" data-pane="paneXP" aria-selected="false">X-Plane</button></div>
@@ -2276,6 +2305,8 @@ ${visNearHtml(e)}
       // v1.12: draped runways in their surface colors, OSM ramp / taxiways / hangar outlines, imagery depth, X-Plane layout
       rwys: Ly.rwyPolys.map(x => ({ poly: x.poly, color: x.C.rwy })), aprons: Ly.aprons.map(x => x.pts), taxi: Ly.taxi.map(t => ({ pts: t.pts, closed: !!t.closed })),
       hangars: Ly.hangars.map(x => x.pts), satZ: sat || 18, xp,
+      // v1.25: for Fly the approach: TPA (AFAC elevation + 1,000 ft, else the terrain model's) and the pattern width
+      tpaM: rec.elev_m != null ? rec.elev_m + 1000 * 0.3048 : null, patW: patW(),
       // v0.77: no AFAC elevation (e.g. GRA): the 3-D view works the TPA out from the terrain model at the runway (Wayne: GRA's pattern was missing in 3-D)
       pattern: sides.length ? { legs: sides.flatMap(P => P.lines), tpaM: rec.elev_m != null ? rec.elev_m + 1000 * 0.3048 : null, label: tpaLabel(), dot: sides[sides.length - 1].dots[0] } : null,
       visuals: !xp && visReady() ? vis.ends.map(e => ({ id: e.id, thr: e.thr, crs: e.crs, back: e.back, thrFt: e.thrFt, len: e.len, pen: e.pen, warn: e.warn ? { d: e.warn.d, p: e.warn.p, terrFt: e.warn.terrFt, c: e.warn.c } : null, state: e.state, marks: e.marks.map(m => ({ d: m.d, alt: m.alt })) })) : [],
@@ -2287,11 +2318,11 @@ ${visNearHtml(e)}
     $('map').hidden = in3d; $('map3d').hidden = !in3d; $('btnPick').hidden = in3d;
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
-      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.12'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.25'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);
-    window.View3D.open($('map3d'), d);
+    await window.View3D.open($('map3d'), d);
   }
   // v1.12: the key covers the tab and the X-Plane layout too; on the same runway View3D only redraws its overlays
   const k3d = d => visKey() + '|' + visOn() + '|' + $('optPat').checked + '|' + (visReady() ? 'v' : '') + '|' + JSON.stringify(d.xp) + '|' + JSON.stringify(d.rwys);
@@ -3289,6 +3320,8 @@ b{ color:#f5a623; }
   $('visOk').addEventListener('click', () => visClose(true));
   $('visShow').addEventListener('click', () => visAsk(true));
   $('btn3d').addEventListener('click', () => set3d(!in3d));
+  // v1.25: Fly the approach: into 3-D if needed, then its setup panel
+  $('btnFly').addEventListener('click', async () => { if (!geo) return; if (!in3d) await set3d(true); if (window.View3D && in3d) window.View3D.flyPanel(); });
   $('visCancel').addEventListener('click', () => visClose(false));
   $('visModal').addEventListener('keydown', e => { if (e.key === 'Escape') visClose($('visCancel').hidden); if (e.key === 'Tab'){ const f = [$('visCancel'), $('visOk')]; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + 1) % 2].focus(); } });
   $('visLen').addEventListener('change', () => { save(); if (geo){ visUpdate(); draw(); } });

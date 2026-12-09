@@ -440,7 +440,7 @@
     const FP = { rw: 0, kind: 'L', ac: 'low', gs: 100 };
     try { Object.assign(FP, JSON.parse(localStorage.getItem('mxFly') || '{}')); } catch (e){}
     const saveFP = () => { try { localStorage.setItem('mxFly', JSON.stringify(FP)); } catch (e){} };
-    const F = { on: false, play: false, t: 0, rate: 1, cam: 'chase', P: null, last: 0, model: null, prev: null, drag: false };
+    const F = { look: { yaw: 0, pitch: 0 }, on: false, play: false, t: 0, rate: 1, cam: 'chase', P: null, last: 0, model: null, prev: null, drag: false };
     const panel = document.createElement('div'); panel.className = 'v3-fp'; panel.hidden = true; box.appendChild(panel);
     const bar = document.createElement('div'); bar.className = 'v3-fbar'; bar.hidden = true; bar.setAttribute('data-ggp-fab-avoid', ''); box.appendChild(bar);   // the Feedback button lifts clear of it
     const fhud = document.createElement('div'); fhud.className = 'v3-fhud'; fhud.hidden = true; box.appendChild(fhud);
@@ -486,7 +486,7 @@
         const k = +FP.kind * NM; pts = [at(-k), at(0), at(xTD), at(xStop)]; ph = ['final', 'flare', 'rollout'];
       } else {
         const W = (data.patW || .5) * NM, sgn = FP.kind === 'L' ? 1 : -1, n = [d[1] * sgn, -d[0] * sgn];   // left of the landing direction: (uz, -ux)
-        const M = at(RL / 2, n, W), c45 = Math.SQRT1_2, e = [-d[0] * c45 - n[0] * c45, -d[1] * c45 - n[1] * c45], L45 = r * Math.tan(rad(22.5)) + v * 5,   /* the 45° leg starts about 5 s before the roll into the downwind turn (Wayne) */ Fd = Math.max(W, 1.0 * NM);   // base about 1 NM past the threshold: the turn to final starts at 500 ft AGL (Wayne), final about 4°
+        const M = at(RL / 2, n, W), c45 = Math.SQRT1_2, e = [-d[0] * c45 - n[0] * c45, -d[1] * c45 - n[1] * c45], L45 = r * Math.tan(rad(22.5)) + v * 5,   /* the 45° leg starts about 5 s before the roll into the downwind turn (Wayne) */ Fd = W;   // base one pattern width past the threshold, on the drawn (cyan) pattern legs (Wayne: the flight overshot them)
         const E0 = [M[0] - e[0] * L45, M[1] - e[1] * L45];
         pts = [E0, M, at(-Fd, n, W), at(-Fd), at(0), at(xTD), at(xStop)]; ph = ['entry', 'downwind', 'base', 'final', 'flare', 'rollout'];
         sAbeamPt = at(0, n, W);
@@ -598,6 +598,8 @@
       pit.hidden = c !== 'pilot'; pit.className = 'v3-pit ' + FP.ac;
       if (F.model) F.model.visible = c !== 'pilot';
       controls.enabled = c !== 'pilot'; controls.minDistance = 12;   // chase and orbit both take drag (rotate) and scroll / pinch (zoom)
+      controls.autoRotate = c === 'orbit'; controls.autoRotateSpeed = 3;   // Orbit circles the aircraft by itself, about 20 s a turn (Wayne); a drag still turns it
+      F.look = { yaw: 0, pitch: 0 };   // pilot's view: drag to look around; recentered each time Pilot is chosen
       const s = state(), hz = [Math.sin(s.h), -Math.cos(s.h)];
       controls.target.set(s.x, s.y + 1.5, s.z); F.prev = new THREE.Vector3(s.x, s.y, s.z); F.prevH = s.h;
       if (c === 'orbit') camera.position.set(s.x + Math.cos(s.h) * 70, s.y + 28, s.z + Math.sin(s.h) * 70);
@@ -615,7 +617,7 @@
       if (!F.on) return; F.on = false; F.play = false;
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); F.model = null; }
       bar.hidden = true; fhud.hidden = true; pit.hidden = true; ctl.hidden = false; hud.hidden = false;
-      controls.enabled = true; controls.minDistance = 40; camera.fov = 50; camera.updateProjectionMatrix(); fly(current);
+      controls.enabled = true; controls.autoRotate = false; controls.minDistance = 40; camera.fov = 50; camera.updateProjectionMatrix(); fly(current);
     }
     // the aircraft's state at time F.t, interpolated between samples
     function state(){
@@ -642,7 +644,7 @@
         m.scale.setScalar(Math.max(1, camera.position.distanceTo(p) / 220));
       } else if (F.cam === 'pilot'){
         const eye = V3(0, 1.75, -1.3).applyQuaternion(tmpQ); camera.position.set(s.x + eye.x, s.y + eye.y, s.z + eye.z);
-        tmpE.set(s.pitch - rad(5), -s.h, -s.bank, 'YXZ'); camera.quaternion.setFromEuler(tmpE);
+        tmpE.set(s.pitch - rad(5) + F.look.pitch, -s.h + F.look.yaw, -s.bank, 'YXZ'); camera.quaternion.setFromEuler(tmpE);
       }
       const agl = (s.alt - s.gnd) * FT, P = F.P;
       const where = s.toThr > 30 ? `${(s.toThr / NM).toFixed(1)} NM ${tx('to threshold', 'al umbral')}` : tx('on the runway', 'en la pista');
@@ -650,6 +652,12 @@
       fhud.innerHTML = `<b>RWY ${P.E.id} · ${P.name}</b> · ${PH[s.ph] || s.ph}<br>GS ${Math.round(s.v / KT)} kt · VS ${s.vs > -20 && s.vs < 20 ? 0 : fmt(r10(s.vs))} fpm<br>${fmt(r10(s.alt * FT))}' MSL · <span class="${aglCls}">${agl < -1 ? tx('TERRAIN', 'TERRENO') : fmt(r10(Math.max(0, agl))) + "' AGL"}</span><br>${where}`;
       syncBar();
     }
+    { let drag = null; const el = renderer.domElement;
+      el.addEventListener('pointerdown', e => { if (F.on && F.cam === 'pilot'){ drag = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); } });
+      el.addEventListener('pointermove', e => { if (!drag) return; const k = rad(camera.fov) / el.clientHeight;
+        F.look.yaw = Math.max(-Math.PI, Math.min(Math.PI, F.look.yaw + (e.clientX - drag.x) * k)); F.look.pitch = Math.max(rad(-60), Math.min(rad(45), F.look.pitch + (e.clientY - drag.y) * k));
+        drag = { x: e.clientX, y: e.clientY }; });
+      const up = () => { drag = null; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }
     my.flyPanel = openPanel; my.flyEnd = flyEnd;
     if (my.wantFly){ my.wantFly = false; openPanel(); }
 

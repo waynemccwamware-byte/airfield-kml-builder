@@ -102,6 +102,8 @@
     if (!on) setTimeout(() => box.scrollIntoView({ block: 'nearest' }), 60);
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && big3 && S && !e.defaultPrevented) setBig3(S.box, false); });
+  document.addEventListener('keydown', e => { if (S && S.alive && S.space) S.space(e, false); });   // v1.41: Space = pause / resume while flying
+  document.addEventListener('keyup', e => { if (S && S.alive && S.space) S.space(e, true); });
   async function open(box, data){
     if (S && S.alive && S.box === box && S.key === rwyKey(data) && S.update){ S.update(data); return; }
     const keepBig = big3; close(true);
@@ -1081,6 +1083,12 @@
       el.addEventListener('pointerdown', e => { t0 = F.on ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
       el.addEventListener('pointerup', e => { if (!t0 || !F.on) return; const moved = Math.hypot(e.clientX - t0.x, e.clientY - t0.y), dt = performance.now() - t0.t; t0 = null;
         if (moved < 8 && dt < 350){ if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; sndInit(); syncBar(); } }); }
+    // v1.41 (Wayne): Space pauses / resumes while flying, as on YouTube (not while typing in a box or with the Fly panel open;
+    // the key's own press of a focused button is cancelled so it doesn't toggle twice)
+    my.space = (e, up) => { if (!F.on || !panel.hidden || e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey) return false;
+      const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'range')) return false;
+      e.preventDefault(); if (up || e.repeat) return true;
+      if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; sndInit(); syncBar(); return true; };
     my.flyPanel = openPanel; my.flyEnd = flyEnd; my.flyPanelRefresh = () => { if (!panel.hidden) panel.innerHTML = panelHtml(); };
     if (my.wantFly){ my.wantFly = false; openPanel(); }
 

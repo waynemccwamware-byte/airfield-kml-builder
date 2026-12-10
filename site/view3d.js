@@ -409,10 +409,13 @@
       });
       // v1.33: FAA obstacles (Mexico coverage limited): red/white striped towers from the terrain model's ground to their AGL height,
       // labeled MSL (AGL). The tower stands on the terrain model, so its top may differ from the FAA's MSL by the model's error.
-      // v1.39 (Wayne, LCS): in 3-D only the obstacles that matter to the pattern: within 3 NM of the runway midpoint, or reaching
-      // within 500 ft of TPA; the rest of the 10 NM list stays in the note under the map
-      const tpa3 = data.tpaM != null ? data.tpaM : (hAt(A[0], A[1]) + hAt(B[0], B[1])) / 2 + 1000 / FT, mid3 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
-      (data.obstacles || []).filter(o => { const P = toXZ([o.lat, o.lon]); return Math.hypot(P[0] - mid3[0], P[1] - mid3[1]) <= 3 * NM || o.msl / FT >= tpa3 - 500 / FT; })
+      // v1.40 (Wayne, LCS): in 3-D only the obstacles near where the aircraft flies, at any height: within 3 NM of the runway
+      // midpoint (the pattern, 45° entry, midfield crossing), or within 1 NM either side of an extended centerline out to 5 NM
+      // (the straight-ins); the rest of the 10 NM list stays in the note under the map
+      const mid3 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], nearPath = P => { if (Math.hypot(P[0] - mid3[0], P[1] - mid3[1]) <= 3 * NM) return true;
+        const along = (P[0] - mid3[0]) * ux + (P[1] - mid3[1]) * uz, across = Math.abs(-(P[0] - mid3[0]) * uz + (P[1] - mid3[1]) * ux);
+        return across <= NM && Math.abs(along) <= len / 2 + 5 * NM; };
+      (data.obstacles || []).filter(o => nearPath(toXZ([o.lat, o.lon])))
         .forEach(o => { const P = toXZ([o.lat, o.lon]), g = hAt(P[0], P[1]), h = Math.max(10, o.agl / FT), r = Math.max(8, Math.min(14, h / 6));   // drawn fatter than life so it reads at a distance, as ForeFlight does
         const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12, 1, false), new THREE.MeshLambertMaterial({ map: stripes() }));
         m.position.set(P[0], Y(g) + h / 2, P[1]); m.castShadow = true; over.add(m);
@@ -848,7 +851,8 @@
         <div class="v3-fp-row${/^[LR]$/.test(FP.kind) ? ' dim' : ''}"><span>${tx('Straight-in', 'Directa')}</span>${bt('kind', '5', tx('5 NM final', 'Final 5 NM'))}${bt('kind', '3', tx('3 NM', '3 NM'))}${bt('kind', '1', tx('1 NM', '1 NM'))}</div>
         <div class="v3-fp-row"><span>${tx('Aircraft', 'Avión')}</span>${bt('ac', 'low', tx('Low-wing', 'Ala baja'))}${bt('ac', 'high', tx('High-wing', 'Ala alta'))}</div>
         <div class="v3-fp-row"><span>${tx('Groundspeed', 'Vel. sobre el suelo')}</span>${bt('gs', 75, '75 kt')}${bt('gs', 100, '100 kt')}${bt('gs', 125, '125 kt')}</div>
-        ${warn}<p class="v3-fp-note">${tx('Calm wind, 30° bank turns. Straight-in: the visual approach\'s 3° path to 50 ft over the threshold. Pattern: from the 45° entry, or crossing midfield at TPA from the other side and turning onto downwind; TPA (1,000 ft AGL) to abeam the threshold, 500 ft AGL starting the turn to final, 50 ft over the threshold. <b>Advisory only:</b> a picture for getting to know the airstrip, not for navigation or training. Terrain and imagery are approximate.', 'Viento en calma, virajes a 30° de inclinación. Directa: la trayectoria de 3° de la aproximación visual hasta 50 ft sobre el umbral. Circuito: desde la entrada a 45°, o cruzando a medio campo a TPA desde el otro lado y virando al tramo a favor del viento; TPA (1,000 ft AGL) hasta el través del umbral, 500 ft AGL al iniciar el viraje a final, 50 ft sobre el umbral. <b>Solo orientativa:</b> una imagen para conocer la pista, no para navegación ni entrenamiento. Terreno e imágenes son aproximados.')}</p>
+        ${warn}<p class="v3-fp-adv">${tx('<b>Advisory only:</b> not for navigation or training.', '<b>Solo orientativa:</b> no para navegación ni entrenamiento.')}</p>
+        <details class="v3-fp-more"><summary>${tx('How it flies', 'Cómo vuela')}</summary><p class="v3-fp-note">${tx('Calm wind, 30° bank turns. Straight-in: the visual approach\'s 3° path to 50 ft over the threshold. Pattern: from the 45° entry, or crossing midfield at TPA from the other side and turning onto downwind; TPA (1,000 ft AGL) to abeam the threshold, 500 ft AGL starting the turn to final, 50 ft over the threshold. <b>Advisory only:</b> a picture for getting to know the airstrip, not for navigation or training. Terrain and imagery are approximate.', 'Viento en calma, virajes a 30° de inclinación. Directa: la trayectoria de 3° de la aproximación visual hasta 50 ft sobre el umbral. Circuito: desde la entrada a 45°, o cruzando a medio campo a TPA desde el otro lado y virando al tramo a favor del viento; TPA (1,000 ft AGL) hasta el través del umbral, 500 ft AGL al iniciar el viraje a final, 50 ft sobre el umbral. <b>Solo orientativa:</b> una imagen para conocer la pista, no para navegación ni entrenamiento. Terreno e imágenes son aproximados.')}</p></details>
         <div class="v3-fp-act"><button type="button" class="go" data-go="1"${anyOk ? '' : ' disabled'}>${tx('Fly', 'Volar')}</button><button type="button" data-go="0">${tx('Cancel', 'Cancelar')}</button></div></div>`;
     }
     function openPanel(){ if (F.on) flyEnd(); if (FP.rw >= ends().length) FP.rw = 0; panel.innerHTML = panelHtml(); panel.hidden = false; }

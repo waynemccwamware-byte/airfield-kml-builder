@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Mexican Airstrips for your EFB and Sim v1.40 (09-Dec-2026): expand button in the 3-D view (under the north arrow) fills the window with the 3-D view and Fly the approach, like the 2-D map's, with its own Fly the approach button while expanded; Esc or the button to come back (Wayne). -->
+<!-- Mexican Airstrips for your EFB and Sim v1.40 (09-Dec-2026): expand button in the 3-D view (under the north arrow) fills the window with the 3-D view and Fly the approach, like the 2-D map's, with its own Fly the approach button while expanded; Esc or the button to come back. 3-D obstacles: within 3 NM of the runway or within 1 NM of an extended centerline out to 5 NM, any height (v1.39's TPA test still showed LCS's power line 9 NM out). Fly panel: smaller buttons, Fly/Cancel pinned to the bottom, How it flies folded (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.39 (09-Dec-2026): 3-D view and Fly the approach draw only the FAA obstacles that matter to the pattern, within 3 NM of the runway midpoint or reaching within 500 ft of TPA; the full 10 NM list stays in the note under the map (Wayne, LCS: a power line 9 NM out, below TPA, cluttered the view). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.38 (09-Dec-2026), via Netlify preview: Fly the approach adds a pattern entry, crossing midfield at TPA perpendicular to the runway from the non-pattern side and turning onto downwind (FAA "Pattern Precision": cross midfield at PA, then turn to join the downwind), for left or right traffic; greyed out when the crossing comes within 300 ft of terrain or an FAA obstacle; attitude display now moves with pitch too (a v1.32 slip had dropped it) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.37 (09-Dec-2026), via Netlify preview: FAA obstacles count in the terrain checks (Wayne). Visual approach corridor (0.5–10 NM: shortens the line beyond 3 NM, warns or removes it inside 3 NM), the inside-0.5 NM rule, the 20:1 surface, and the pattern's 300 ft check all take an obstacle in the sampled slice at its FAA MSL top, with no 50 ft terrain-model allowance (a listed height, not model noise). Whenever an obstacle is the high point, the card, map tooltip, KML/pack description, pattern note and 3-D label say so (type, AGL, MSL). Caution, How this works and sources say the check uses the FAA list, with its limited Mexico coverage. -->
@@ -298,13 +298,14 @@
   /* v1.25: Fly the approach */
   .v3-fp{ position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center; padding:10px; background:rgba(10,12,16,.45); }
   .v3-fp[hidden], .v3-fbar[hidden], .v3-fhud[hidden], .v3-pit[hidden], .v3-ctl[hidden], .v3-hud[hidden]{ display:none; }
-  .v3-fp-box{ width:100%; max-width:470px; max-height:100%; overflow:auto; background:rgba(22,28,36,.97); border:1px solid var(--bezel-hi); border-radius:10px; padding:12px 14px; }
+  .v3-fp-box{ width:100%; max-width:470px; max-height:100%; overflow:auto; background:rgba(22,28,36,.97); border:1px solid var(--bezel-hi); border-radius:10px; padding:12px 14px 0; }
   .v3-fp-box h3{ margin:0 0 8px; font-size:15px; color:var(--text-primary); }
-  .v3-fp-row{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 7px; }
+  .v3-fp-row{ display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:0 0 5px; }
   .v3-fp-row > span{ width:92px; font-size:12px; color:var(--text-muted); }
   .v3-fp-row.dim button, .v3-fp-row.dim em{ opacity:.4; }   /* the approach type not chosen (pattern vs straight-in); still tappable to switch */
   .v3-fp-row em{ font-size:11.5px; color:var(--text-muted); font-style:normal; }
-  .v3-fp button, .v3-fbar button{ min-height:36px; padding:0 11px; border-radius:8px; border:1px solid #3a4454; background:rgba(16,20,26,.85); color:#33d1ff; font:600 13px 'IBM Plex Sans', sans-serif; cursor:pointer; }
+  .v3-fbar button{ min-height:36px; padding:0 11px; border-radius:8px; border:1px solid #3a4454; background:rgba(16,20,26,.85); color:#33d1ff; font:600 13px 'IBM Plex Sans', sans-serif; cursor:pointer; }
+  .v3-fp button{ min-height:32px; padding:0 10px; border-radius:8px; border:1px solid #3a4454; background:rgba(16,20,26,.85); color:#33d1ff; font:600 12.5px 'IBM Plex Sans', sans-serif; cursor:pointer; }
   .v3-fp button[aria-pressed=true], .v3-fbar button[aria-pressed=true]{ background:rgba(20,40,52,.95); border-color:#33d1ff; }
   .v3-fp-note{ margin:6px 0 8px; font-size:11.5px; line-height:1.4; color:var(--text-muted); } .v3-fp-note b{ color:#ffb000; }
   .v3-fp-clr{ margin:4px 0; font-size:12px; color:var(--text-muted); } .v3-fp-clr.low{ color:#ffb000; } .v3-fp-clr.bad{ color:#ff8a75; } .v3-fp-clr b{ color:inherit; }
@@ -312,7 +313,9 @@
   .v3-fp button:disabled{ opacity:.3; cursor:not-allowed; }
   .v3-fp-why{ margin:2px 0 6px 98px; font-size:11.5px; color:#ff8a75; }
   .v3-fp-warn{ margin:4px 0; font-size:12px; color:#ff8a75; }
-  .v3-fp-act{ display:flex; gap:8px; justify-content:flex-end; }
+  .v3-fp-act{ position:sticky; bottom:0; display:flex; gap:8px; justify-content:flex-end; margin:0 -14px; padding:8px 14px 12px; background:rgba(22,28,36,.98); border-top:1px solid var(--bezel); }   /* v1.40: Fly stays in reach however tall the panel */
+  .v3-fp-adv{ margin:6px 0 4px; font-size:11.5px; color:var(--text-muted); } .v3-fp-adv b{ color:#ffb000; }
+  .v3-fp-more{ margin:0 0 6px; } .v3-fp-more summary{ cursor:pointer; font-size:12px; color:#7fd6ee; } .v3-fp-more .v3-fp-note{ margin-top:4px; }
   .v3-fp button.go{ color:#1a1200; background:#ffb000; border-color:#ffb000; min-width:90px; }
   .v3-fbar{ position:absolute; left:8px; right:8px; bottom:8px; z-index:3; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px; border-radius:10px; background:rgba(10,12,16,.6); }
   .v3-fbar .v3-grp{ gap:4px; }

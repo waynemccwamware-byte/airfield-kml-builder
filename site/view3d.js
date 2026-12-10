@@ -845,9 +845,9 @@
       x.fillStyle = '#fff'; x.beginPath(); x.moveTo(cx, cy - R + 2); x.lineTo(cx - 5, cy - R - 6); x.lineTo(cx + 5, cy - R - 6); x.closePath(); x.fill();   // lubber line
       x.fillStyle = 'rgba(10,14,20,.9)'; x.fillRect(cx - 24, y0 + 3, 48, 18); x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(cx - 24, y0 + 3, 48, 18);
       x.fillStyle = '#fff'; x.font = 'bold 14px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n360(hdg) || 360).padStart(3, '0') + '°', cx, y0 + 12.5);
-      x.font = '11px Arial, Helvetica, sans-serif'; x.textAlign = 'left'; x.fillStyle = '#9fb0c2'; x.fillText('CRS', 6, y0 + 136); x.fillStyle = '#d14fd1'; x.font = 'bold 13px Arial, Helvetica, sans-serif'; x.fillText(String(n360(crs) || 360).padStart(3, '0') + '°', 6, y0 + 150);
-      x.textAlign = 'right'; x.font = '11px Arial, Helvetica, sans-serif'; x.fillStyle = '#9fb0c2'; x.fillText('RWY ' + E.id, 250, y0 + 136); x.fillStyle = '#fff'; x.font = 'bold 13px Arial, Helvetica, sans-serif';
-      x.fillText(s.toThr > 30 ? (s.toThr / NM).toFixed(1) + ' NM' : '—', 250, y0 + 150);
+      x.font = '11px Arial, Helvetica, sans-serif'; x.textAlign = 'left'; x.fillStyle = '#9fb0c2'; x.fillText('CRS', 6, y0 + 12); x.fillStyle = '#d14fd1'; x.font = 'bold 13px Arial, Helvetica, sans-serif'; x.fillText(String(n360(crs) || 360).padStart(3, '0') + '°', 6, y0 + 27);
+      x.textAlign = 'right'; x.font = '11px Arial, Helvetica, sans-serif'; x.fillStyle = '#9fb0c2'; x.fillText('RWY ' + E.id, 250, y0 + 12); x.fillStyle = '#fff'; x.font = 'bold 13px Arial, Helvetica, sans-serif';
+      x.fillText(s.toThr > 30 ? (s.toThr / NM).toFixed(1) + ' NM' : '—', 250, y0 + 27);
     }
 
     // v1.27 (Wayne, LCS): only what passes the terrain checks can be flown: straight-ins out to the visual-approach check's
@@ -1027,7 +1027,7 @@
         m.scale.setScalar(Math.max(1, camera.position.distanceTo(p) / 220));
       } else if (F.cam === 'pilot'){
         m.scale.setScalar(1); const eye = V3(...m.userData.eye).applyQuaternion(tmpQ); camera.position.set(s.x + eye.x, s.y + eye.y, s.z + eye.z);
-        tmpE.set(s.pitch - rad(5) + F.look.pitch, -s.h + F.look.yaw, -s.bank, 'YXZ'); camera.quaternion.setFromEuler(tmpE);
+        tmpE.set(s.pitch - rad(8) + F.look.pitch, -s.h + F.look.yaw, -s.bank, 'YXZ'); camera.quaternion.setFromEuler(tmpE);
       }
       for (const d of patDash){ const r = Math.max(.7, Math.min(9, camera.position.distanceTo(d.position) * .006)); d.scale.x = d.scale.z = r; }
       const agl = (s.alt - s.gnd) * FT, P = F.P;

@@ -87,13 +87,30 @@
   const ES = !!(window.ggpLang && window.ggpLang.es), tx = (en, es) => ES ? es : en;
   const rwyKey = d => [d.a, d.b].map(p => p[0].toFixed(6) + ',' + p[1].toFixed(6)).join('|');
 
+  // v1.40 (Wayne): expand the 3-D view (and Fly the approach) to fill the window, like the 2-D map's expand button; Esc or the
+  // same button to come back. The view moves to <body> while expanded (a card above it would hold position:fixed to itself).
+  let big3 = false;
+  const ICON_B3 = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+  const ICON_S3 = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
+  function setBig3(box, on){
+    big3 = on;
+    if (on && box.parentElement !== document.body){ const ph = document.createElement('div'); ph.id = 'map3dHome'; box.before(ph); document.body.appendChild(box); }
+    else if (!on){ const ph = document.getElementById('map3dHome'); if (ph) ph.replaceWith(box); }
+    box.classList.toggle('big', on); document.body.classList.toggle('map-big', on);
+    const b = box.querySelector('.v3-big'); if (b){ const t = on ? tx('Back to the normal size (Esc)', 'Volver al tamaño normal (Esc)') : tx('Expand to fill the window', 'Expandir a toda la ventana');
+      b.innerHTML = on ? ICON_S3 : ICON_B3; b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', String(on)); }
+    if (!on) setTimeout(() => box.scrollIntoView({ block: 'nearest' }), 60);
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && big3 && S && !e.defaultPrevented) setBig3(S.box, false); });
   async function open(box, data){
     if (S && S.alive && S.box === box && S.key === rwyKey(data) && S.update){ S.update(data); return; }
-    close();
+    const keepBig = big3; close(true);
     box.innerHTML = `<div class="v3-load">${tx('Loading 3-D…', 'Cargando 3-D…')}</div><div class="v3-cau" hidden>${tx('<b>Advisory only</b> · for situational awareness · not for navigation', '<b>Solo orientativa</b> · para conciencia situacional · no apta para navegación')}</div>
       <div class="v3-ctl"><div class="v3-grp" role="group" aria-label="${tx('3-D view', 'Vista 3-D')}"></div><div class="v3-grp" role="group" aria-label="${tx('Relief', 'Relieve')}"><button data-ex="1" aria-pressed="true">1×</button><button data-ex="1.5" aria-pressed="false">1.5×</button><button data-ex="2" aria-pressed="false">2×</button></div></div>
-      <div class="v3-hud"></div>
+      <div class="v3-hud"></div><button type="button" class="v3-big"></button><button type="button" class="v3-flybtn">${tx('Fly the approach', 'Volar la aproximación')}</button>
       <div class="v3-north" title="${tx('True north', 'Norte verdadero')}" aria-label="${tx('North arrow', 'Flecha del norte')}"><svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="18" fill="rgba(16,20,26,.72)" stroke="#3a4454"/><path d="M20 9 L25 24 L20 21.5 L15 24 Z" fill="#ff5a4a"/><text x="20" y="35" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-weight="700" font-size="9" fill="#fff">N</text></svg></div>`;
+    { const bb = box.querySelector('.v3-big'); bb.addEventListener('click', e => { e.stopPropagation(); setBig3(box, !big3); }); setBig3(box, keepBig);
+      box.querySelector('.v3-flybtn').addEventListener('click', e => { e.stopPropagation(); flyPanel(); }); }   // the page's Fly button is out of reach while expanded
     const status = t => { const el = box.querySelector('.v3-load'); if (el){ el.hidden = !t; el.textContent = t || ''; } };
     const my = S = { box, alive: true, key: rwyKey(data) };
     try {
@@ -392,10 +409,13 @@
       });
       // v1.33: FAA obstacles (Mexico coverage limited): red/white striped towers from the terrain model's ground to their AGL height,
       // labeled MSL (AGL). The tower stands on the terrain model, so its top may differ from the FAA's MSL by the model's error.
-      // v1.39 (Wayne, LCS): in 3-D only the obstacles that matter to the pattern: within 3 NM of the runway midpoint, or reaching
-      // within 500 ft of TPA; the rest of the 10 NM list stays in the note under the map
-      const tpa3 = data.tpaM != null ? data.tpaM : (hAt(A[0], A[1]) + hAt(B[0], B[1])) / 2 + 1000 / FT, mid3 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
-      (data.obstacles || []).filter(o => { const P = toXZ([o.lat, o.lon]); return Math.hypot(P[0] - mid3[0], P[1] - mid3[1]) <= 3 * NM || o.msl / FT >= tpa3 - 500 / FT; })
+      // v1.40 (Wayne, LCS): in 3-D only the obstacles near where the aircraft flies, at any height: within 3 NM of the runway
+      // midpoint (the pattern, 45° entry, midfield crossing), or within 1 NM either side of an extended centerline out to 5 NM
+      // (the straight-ins); the rest of the 10 NM list stays in the note under the map
+      const mid3 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], nearPath = P => { if (Math.hypot(P[0] - mid3[0], P[1] - mid3[1]) <= 3 * NM) return true;
+        const along = (P[0] - mid3[0]) * ux + (P[1] - mid3[1]) * uz, across = Math.abs(-(P[0] - mid3[0]) * uz + (P[1] - mid3[1]) * ux);
+        return across <= NM && Math.abs(along) <= len / 2 + 5 * NM; };
+      (data.obstacles || []).filter(o => nearPath(toXZ([o.lat, o.lon])))
         .forEach(o => { const P = toXZ([o.lat, o.lon]), g = hAt(P[0], P[1]), h = Math.max(10, o.agl / FT), r = Math.max(8, Math.min(14, h / 6));   // drawn fatter than life so it reads at a distance, as ForeFlight does
         const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12, 1, false), new THREE.MeshLambertMaterial({ map: stripes() }));
         m.position.set(P[0], Y(g) + h / 2, P[1]); m.castShadow = true; over.add(m);
@@ -458,7 +478,7 @@
       box.querySelectorAll('[data-ex]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       EX = +b.dataset.ex; rings.forEach(relief); overlays(); fly(current); }));
     const hud = box.querySelector('.v3-hud'), north = box.querySelector('.v3-north'), cau = box.querySelector('.v3-cau');
-    const place = () => { const t = (cau.hidden ? 0 : cau.offsetTop + cau.offsetHeight) + 8; hud.style.top = (t + 4) + 'px'; north.style.top = t + 'px'; };   // v0.83: below the caution banner
+    const place = () => { const t = (cau.hidden ? 0 : cau.offsetTop + cau.offsetHeight) + 8; hud.style.top = (t + 4) + 'px'; north.style.top = t + 'px'; const bb = box.querySelector('.v3-big'); if (bb) bb.style.top = (t + 48) + 'px'; const fb = box.querySelector('.v3-flybtn'); if (fb) fb.style.top = (t + 48) + 'px'; };   // v0.83: below the caution banner
     const size = () => { place(); const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(size); ro.observe(box);
     let sharp = '';
@@ -831,7 +851,8 @@
         <div class="v3-fp-row${/^[LR]$/.test(FP.kind) ? ' dim' : ''}"><span>${tx('Straight-in', 'Directa')}</span>${bt('kind', '5', tx('5 NM final', 'Final 5 NM'))}${bt('kind', '3', tx('3 NM', '3 NM'))}${bt('kind', '1', tx('1 NM', '1 NM'))}</div>
         <div class="v3-fp-row"><span>${tx('Aircraft', 'Avión')}</span>${bt('ac', 'low', tx('Low-wing', 'Ala baja'))}${bt('ac', 'high', tx('High-wing', 'Ala alta'))}</div>
         <div class="v3-fp-row"><span>${tx('Groundspeed', 'Vel. sobre el suelo')}</span>${bt('gs', 75, '75 kt')}${bt('gs', 100, '100 kt')}${bt('gs', 125, '125 kt')}</div>
-        ${warn}<p class="v3-fp-note">${tx('Calm wind, 30° bank turns. Straight-in: the visual approach\'s 3° path to 50 ft over the threshold. Pattern: from the 45° entry, or crossing midfield at TPA from the other side and turning onto downwind; TPA (1,000 ft AGL) to abeam the threshold, 500 ft AGL starting the turn to final, 50 ft over the threshold. <b>Advisory only:</b> a picture for getting to know the airstrip, not for navigation or training. Terrain and imagery are approximate.', 'Viento en calma, virajes a 30° de inclinación. Directa: la trayectoria de 3° de la aproximación visual hasta 50 ft sobre el umbral. Circuito: desde la entrada a 45°, o cruzando a medio campo a TPA desde el otro lado y virando al tramo a favor del viento; TPA (1,000 ft AGL) hasta el través del umbral, 500 ft AGL al iniciar el viraje a final, 50 ft sobre el umbral. <b>Solo orientativa:</b> una imagen para conocer la pista, no para navegación ni entrenamiento. Terreno e imágenes son aproximados.')}</p>
+        ${warn}<p class="v3-fp-adv">${tx('<b>Advisory only:</b> not for navigation or training.', '<b>Solo orientativa:</b> no para navegación ni entrenamiento.')}</p>
+        <details class="v3-fp-more"><summary>${tx('How it flies', 'Cómo vuela')}</summary><p class="v3-fp-note">${tx('Calm wind, 30° bank turns. Straight-in: the visual approach\'s 3° path to 50 ft over the threshold. Pattern: from the 45° entry, or crossing midfield at TPA from the other side and turning onto downwind; TPA (1,000 ft AGL) to abeam the threshold, 500 ft AGL starting the turn to final, 50 ft over the threshold. <b>Advisory only:</b> a picture for getting to know the airstrip, not for navigation or training. Terrain and imagery are approximate.', 'Viento en calma, virajes a 30° de inclinación. Directa: la trayectoria de 3° de la aproximación visual hasta 50 ft sobre el umbral. Circuito: desde la entrada a 45°, o cruzando a medio campo a TPA desde el otro lado y virando al tramo a favor del viento; TPA (1,000 ft AGL) hasta el través del umbral, 500 ft AGL al iniciar el viraje a final, 50 ft sobre el umbral. <b>Solo orientativa:</b> una imagen para conocer la pista, no para navegación ni entrenamiento. Terreno e imágenes son aproximados.')}</p></details>
         <div class="v3-fp-act"><button type="button" class="go" data-go="1"${anyOk ? '' : ' disabled'}>${tx('Fly', 'Volar')}</button><button type="button" data-go="0">${tx('Cancel', 'Cancelar')}</button></div></div>`;
     }
     function openPanel(){ if (F.on) flyEnd(); if (FP.rw >= ends().length) FP.rw = 0; panel.innerHTML = panelHtml(); panel.hidden = false; }
@@ -926,10 +947,10 @@
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
       F.model = aircraft(FP.ac); scene.add(F.model);
       ctl.hidden = true; hud.hidden = true; bar.hidden = false; fhud.hidden = false; bar.innerHTML = barHtml();
-      my.flying = true; overlays(); setCam(F.cam || 'chase'); syncBar(); F.last = performance.now(); window.dispatchEvent(new Event('resize'));
+      my.flying = true; box.classList.add('flying'); overlays(); setCam(F.cam || 'chase'); syncBar(); F.last = performance.now(); window.dispatchEvent(new Event('resize'));
     }
     function flyEnd(){
-      if (!F.on) return; F.on = false; F.play = false; my.flying = false; overlays(); sndOff();
+      if (!F.on) return; F.on = false; F.play = false; my.flying = false; box.classList.remove('flying'); overlays(); sndOff();
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); F.model = null; }
       bar.hidden = true; fhud.hidden = true; pit.hidden = true; ctl.hidden = false; hud.hidden = false;
       controls.enabled = true; controls.autoRotate = false; controls.minDistance = 40; camera.fov = 50; camera.near = 1; camera.updateProjectionMatrix(); fly(current);
@@ -1028,7 +1049,7 @@
     })();
   }
 
-  function close(){ if (!S) return; S.alive = false; try { S.dispose && S.dispose(); } catch(e){} S.box.innerHTML = ''; S = null; }
+  function close(keepBig){ if (!keepBig && big3 && S) setBig3(S.box, false); if (!S) return; S.alive = false; try { S.dispose && S.dispose(); } catch(e){} S.box.innerHTML = ''; S = null; }
   // v1.25: open the Fly the approach panel (after open() has built the scene, or as soon as it does)
   function flyPanel(){ if (S && S.flyPanel) S.flyPanel(); else if (S) S.wantFly = true; }
   window.View3D = { open, close, flyPanel };

@@ -492,7 +492,7 @@
   }
   /* ==== end §3d ==== */
 </style>
-<!-- GGP-FOOTER-CSS START v1.18 · 04-Dec-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
+<!-- GGP-FOOTER-CSS START v1.19 · 10-Dec-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
 <script>
 (function () {
   if (window.ggpLang) return;
@@ -948,7 +948,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     </div>
   </div>
 
-  <!-- GGP-FOOTER START v1.18 · 04-Dec-2026 · shared footer, App Conventions §5a · master: Control Panel repo tools/ggp-footer -->
+  <!-- GGP-FOOTER START v1.19 · 10-Dec-2026 · shared footer, App Conventions §5a · master: Control Panel repo tools/ggp-footer -->
 <footer class="ggp-footer" data-ggp-app="Mexican Airstrips for your EFB and Sim">
   <div class="ggp-back"><a href="https://geezer-geek-pilot-control-panel.netlify.app/" data-es="&larr; Volver a las apps de GeezerGeek Pilot">&larr; Back to GeezerGeek Pilot Apps</a></div>
   <div class="ggp-credit">Wayne McClelland (<a href="https://geezer-geek-pilot-control-panel.netlify.app/airports/" target="_blank" rel="noopener" data-es="aeropuertos visitados">airports visited</a>), <a href="https://youtube.com/@GeezerGeekPilot" target="_blank" rel="noopener">GeezerGeek Pilot</a>, <a href="https://geezer-geek-pilot-control-panel.netlify.app/reference" target="_blank" rel="noopener" data-es="Material de referencia">Reference Materials</a></div>
@@ -3594,7 +3594,7 @@ b{ color:#f5a623; }
   loadList();
 })();
 </script>
-<!-- GGP-FOOTER-JS START v1.18 · 04-Dec-2026 · shared footer script, App Conventions §6a/§6b · master: Control Panel repo tools/ggp-footer -->
+<!-- GGP-FOOTER-JS START v1.19 · 10-Dec-2026 · shared footer script, App Conventions §6a/§6b · master: Control Panel repo tools/ggp-footer -->
 <script>
 (() => {
   if (window.__ggpFooter) return;
@@ -3621,7 +3621,8 @@ b{ color:#f5a623; }
     if (!btn) return;
     ev.preventDefault();
     if (navigator.share) {
-      try { await navigator.share({ title: SHARE_TITLE, text: SHARE_TEXT, url: SHARE_URL }); return; }
+      // v1.19: share sheet gets only title + link, so the message is just the preview card (Wayne, 10-Dec-2026); SHARE_TEXT stays for the email fallback
+      try { await navigator.share({ title: SHARE_TITLE, url: SHARE_URL }); return; }
       catch (err) { if (err && err.name === 'AbortError') return; /* else fall through */ }
     }
     try {
@@ -3792,14 +3793,16 @@ b{ color:#f5a623; }
   }
 })();
 </script>
-<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-nav.js" defer>
-// v1.23: "How this works ▸" link in the short-form install steps opens the full text
+<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-nav.js" defer></script>
+<!-- GGP-FOOTER-JS END -->
+<script>
+// v1.23: "How this works ▸" link in the short-form install steps opens the full text.
+// (Moved out of the shared footer block with footer v1.19, 10-Dec-2026: inside the ggp-nav.js <script src> tag it never ran.)
 document.addEventListener('click', e => {
   if (!e.target.closest('[data-open-manual]')) return;
   const d = document.getElementById('efbManual'); if (!d) return;
   d.open = true; d.scrollIntoView({ behavior:'smooth', block:'start' });
 });
 </script>
-<!-- GGP-FOOTER-JS END -->
 </body>
 </html>

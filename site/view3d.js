@@ -386,7 +386,7 @@
         if (v.warn){ const H = toXZ(v.warn.p), top = v.warn.terrFt / FT, g = hAt(H[0], H[1]), c = ptAt(v, v.warn.d), pathY = Y(altM(v, v.warn.d));
           over.add(tube([[H[0], Y(Math.min(g, top)) - 5, H[1]], [H[0], Y(Math.max(g, top)) + 40, H[1]]], 0xe0705f, 18));
           over.add(tube([[H[0], Y(top), H[1]], [c[0], pathY, c[1]]], 0xe0705f, 4));
-          over.add(label(v.warn.c >= 0 ? (ES ? `terreno ${v.warn.d} NM · ${fmt(r10(v.warn.c))}' bajo la trayectoria` : `terrain ${v.warn.d} NM · ${fmt(r10(v.warn.c))}' below path`) : (ES ? `terreno ${v.warn.d} NM · ${fmt(r10(-v.warn.c))}' sobre la trayectoria` : `terrain ${v.warn.d} NM · ${fmt(r10(-v.warn.c))}' above path`), '#ff8a75', H[0], Y(Math.max(g, top)) + 60, H[1])); }
+          over.add(label(v.warn.c >= 0 ? (ES ? `${v.warn.obs ? 'obstáculo' : 'terreno'} ${v.warn.d} NM · ${fmt(r10(v.warn.c))}' bajo la trayectoria` : `${v.warn.obs ? 'obstacle' : 'terrain'} ${v.warn.d} NM · ${fmt(r10(v.warn.c))}' below path`) : (ES ? `${v.warn.obs ? 'obstáculo' : 'terreno'} ${v.warn.d} NM · ${fmt(r10(-v.warn.c))}' sobre la trayectoria` : `${v.warn.obs ? 'obstacle' : 'terrain'} ${v.warn.d} NM · ${fmt(r10(-v.warn.c))}' above path`), '#ff8a75', H[0], Y(Math.max(g, top)) + 60, H[1])); }
         if (v.pen != null){ const c = ptAt(v, v.pen), g = hAt(c[0], c[1]); over.add(tube([[c[0], Y(g) - 5, c[1]], [c[0], Y(g) + 150, c[1]]], 0xe0705f, 18));
           over.add(label(ES ? `terreno ${v.pen} NM: termina la línea` : `terrain ${v.pen} NM: line ends`, '#ff8a75', c[0], Y(g) + 170, c[1])); }
       });

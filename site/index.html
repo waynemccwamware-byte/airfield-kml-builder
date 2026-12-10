@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.41 (10-Dec-2026), via Netlify preview: Fly the approach panel: choices that aren't available show an ✕ and are struck through as well as dimmed (Wayne: dimming alone isn't clear on iOS). While flying, a north-up inset map under the readout: runway, planned path dashed (light blue pattern / amber straight-in), track flown solid white, aircraft symbol on its heading, scale bar. Pilot view: the panel display is taller, with a stylized HSI under the attitude display (magnetic heading from WMM-2025 at the airstrip, course pointer on the chosen runway's final course, deviation bar off the extended centerline, full scale 1 NM narrowing to 0.3 NM over the last 2 NM). Advisory only (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.40 (09-Dec-2026): expand button in the 3-D view (under the north arrow) fills the window with the 3-D view and Fly the approach, like the 2-D map's, with its own Fly the approach button while expanded; Esc or the button to come back. 3-D obstacles: within 3 NM of the runway or within 1 NM of an extended centerline out to 5 NM, any height (v1.39's TPA test still showed LCS's power line 9 NM out). Fly panel: smaller buttons, Fly/Cancel pinned to the bottom, How it flies folded (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.39 (09-Dec-2026): 3-D view and Fly the approach draw only the FAA obstacles that matter to the pattern, within 3 NM of the runway midpoint or reaching within 500 ft of TPA; the full 10 NM list stays in the note under the map (Wayne, LCS: a power line 9 NM out, below TPA, cluttered the view). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.38 (09-Dec-2026), via Netlify preview: Fly the approach adds a pattern entry, crossing midfield at TPA perpendicular to the runway from the non-pattern side and turning onto downwind (FAA "Pattern Precision": cross midfield at PA, then turn to join the downwind), for left or right traffic; greyed out when the crossing comes within 300 ft of terrain or an FAA obstacle; attitude display now moves with pitch too (a v1.32 slip had dropped it) (Wayne). -->
@@ -310,7 +311,8 @@
   .v3-fp-note{ margin:6px 0 8px; font-size:11.5px; line-height:1.4; color:var(--text-muted); } .v3-fp-note b{ color:#ffb000; }
   .v3-fp-clr{ margin:4px 0; font-size:12px; color:var(--text-muted); } .v3-fp-clr.low{ color:#ffb000; } .v3-fp-clr.bad{ color:#ff8a75; } .v3-fp-clr b{ color:inherit; }
   .pat-note{ margin:6px 0 0; font-size:12px; color:var(--text-muted); } .pat-note b{ color:#ff8a75; }
-  .v3-fp button:disabled{ opacity:.3; cursor:not-allowed; }
+  .v3-fp button:disabled{ cursor:not-allowed; color:#5f6b7a; border-color:#2a313c; background:rgba(16,20,26,.5); text-decoration:line-through; text-decoration-color:rgba(255,138,117,.55); }
+  .v3-fp button .nx{ display:inline-block; margin-right:5px; color:#ff8a75; font-weight:700; text-decoration:none; }   /* v1.41: ✕ on choices that aren't available (Wayne: dimming alone says nothing on iOS) */
   .v3-fp-why{ margin:2px 0 6px 98px; font-size:11.5px; color:#ff8a75; }
   .v3-fp-warn{ margin:4px 0; font-size:12px; color:#ff8a75; }
   .v3-fp-act{ position:sticky; bottom:0; display:flex; gap:8px; justify-content:flex-end; margin:0 -14px; padding:8px 14px 12px; background:rgba(22,28,36,.98); border-top:1px solid var(--bezel); }   /* v1.40: Fly stays in reach however tall the panel */
@@ -325,6 +327,7 @@
   @media (max-width:600px){ .v3-fbar{ padding-right:54px; } }   /* room for the Feedback button */
   .v3-ft{ font:600 12px 'IBM Plex Mono', monospace; color:#fff; min-width:82px; }
   .v3-fhud{ position:absolute; right:8px; top:44px; z-index:3; padding:6px 9px; border-radius:8px; background:rgba(10,12,16,.72); font:500 12px/1.5 'IBM Plex Mono', monospace; color:#fff; pointer-events:none; max-width:calc(100% - 70px); }
+  .v3-fhud .v3-mini{ display:block; width:100%; margin:6px 0 2px; border-radius:5px; background:rgba(8,10,14,.55); }   /* v1.41: north-up inset map */
   .v3-fhud b{ color:#33d1ff; font-weight:600; } .v3-fhud .low{ color:#ffb000; } .v3-fhud .bad{ color:#ff5a4a; font-weight:700; }
   /* pilot's view: a glare shield, and the wing at the bottom (low wing) or top (high wing) corners */
   .v3-pit{ position:absolute; inset:0; z-index:1; pointer-events:none; }
@@ -707,7 +710,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.40</span>
+    <span class="ver mono">v1.41</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -2546,6 +2549,7 @@ ${visNearHtml(e)}
     const sat = baseLayers && baseLayers.Satellite && baseLayers.Satellite.options.maxNativeZoom;
     return {
       a: pr.a, b: pr.b, labA: pr.labA, labB: pr.labB, widthM: pr.width,
+      magVar: variation((pr.a[0] + pr.b[0]) / 2, (pr.a[1] + pr.b[1]) / 2),   // v1.41: for the Pilot view's HSI (WMM-2025, east positive)
       // v1.12: draped runways in their surface colors, OSM ramp / taxiways / hangar outlines, imagery depth, X-Plane layout
       rwys: Ly.rwyPolys.map(x => ({ poly: x.poly, color: x.C.rwy })), aprons: Ly.aprons.map(x => x.pts), taxi: Ly.taxi.map(t => ({ pts: t.pts, closed: !!t.closed })),
       hangars: Ly.hangars.map(x => x.pts), satZ: sat || 18, xp,

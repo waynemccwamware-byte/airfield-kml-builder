@@ -497,6 +497,8 @@
     const panel = document.createElement('div'); panel.className = 'v3-fp'; panel.hidden = true; box.appendChild(panel);
     const bar = document.createElement('div'); bar.className = 'v3-fbar'; bar.hidden = true; bar.setAttribute('data-ggp-fab-avoid', ''); box.appendChild(bar);   // the Feedback button lifts clear of it
     const fhud = document.createElement('div'); fhud.className = 'v3-fhud'; fhud.hidden = true; box.appendChild(fhud);
+    fhud.innerHTML = '<div class="v3-fh-t"></div><canvas class="v3-mini" width="10" height="10"></canvas>';   // v1.41: readout, then the north-up inset map
+    const fhudT = fhud.querySelector('.v3-fh-t'), mini = fhud.querySelector('.v3-mini');
     const pit = document.createElement('div'); pit.className = 'v3-pit'; pit.hidden = true; box.appendChild(pit);
     const ctl = box.querySelector('.v3-ctl');
     const ends = () => [{ id: data.labA || tx('end A', 'extremo A'), T: A, d: [ux, uz] }, { id: data.labB || tx('end B', 'extremo B'), T: B, d: [-ux, -uz] }]
@@ -787,9 +789,9 @@
           for (const pz of B.posts) box(.05, B.winTop - B.sill + .02, .08, sx * B.w, (B.winTop + B.sill) / 2, pz, frame);
           }   // no yokes: they wouldn't move (Wayne)
         // panel screens: a live attitude display in front of the pilot, a simple map display beside it
-        const scr = (x, w, h) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192; const tex = new THREE.CanvasTexture(cv);
-          const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, B.glY - .15, zp + .055); cock.add(m); return { cv, ctx: cv.getContext('2d'), tex }; };
-        U.pfd = scr(-.28, .25, .19); const mfd = scr(.06, .25, .19), mc = mfd.ctx;
+        const scr = (x, w, h, ch = 192, y = B.glY - .15) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = ch; const tex = new THREE.CanvasTexture(cv);
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, y, zp + .055); cock.add(m); return { cv, ctx: cv.getContext('2d'), tex }; };
+        U.pfd = scr(-.28, .25, .344, 352, B.glY - .055 - .172);   // v1.41: taller, same top edge: attitude above, HSI below (Wayne) const mfd = scr(.06, .25, .19), mc = mfd.ctx;
         mc.fillStyle = '#16222c'; mc.fillRect(0, 0, 256, 192); mc.strokeStyle = 'rgba(120,160,190,.25)'; mc.lineWidth = 1;
         for (let i = 0; i < 256; i += 32){ mc.beginPath(); mc.moveTo(i, 0); mc.lineTo(i, 192); mc.stroke(); } for (let i = 0; i < 192; i += 32){ mc.beginPath(); mc.moveTo(0, i); mc.lineTo(256, i); mc.stroke(); }
         mc.strokeStyle = '#d14fd1'; mc.lineWidth = 4; mc.beginPath(); mc.moveTo(128, 180); mc.lineTo(128, 20); mc.stroke();
@@ -801,7 +803,7 @@
     // the attitude display: horizon turns with the bank, moves with the pitch; groundspeed and altitude boxes
     function drawPfd(U, s){
       const { ctx: x, tex } = U.pfd, W = 256, H = 192, ppd = 4.2;
-      x.save(); x.translate(W / 2, H / 2); x.rotate(-s.bank); x.translate(0, deg(s.pitch) * ppd);   // right bank: horizon rises to the right; nose up: horizon moves down
+      x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); x.translate(W / 2, H / 2); x.rotate(-s.bank); x.translate(0, deg(s.pitch) * ppd);   // right bank: horizon rises to the right; nose up: horizon moves down
       x.fillStyle = '#2f73d0'; x.fillRect(-400, -600, 800, 600); x.fillStyle = '#8a5a2b'; x.fillRect(-400, 0, 800, 600);
       x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(-400, 0); x.lineTo(400, 0); x.stroke();
       x.lineWidth = 1.5; for (let p = -20; p <= 20; p += 5){ if (!p) continue; const w = p % 10 ? 12 : 26; x.beginPath(); x.moveTo(-w, -p * ppd); x.lineTo(w, -p * ppd); x.stroke(); }
@@ -812,7 +814,40 @@
       x.fillText(String(Math.round(s.v / KT)), 31, H / 2 + 1); x.fillText(fmt(r10(s.alt * FT)), W - 38, H / 2 + 1);
       x.font = '12px Arial, Helvetica, sans-serif'; x.fillText('GS', 31, H / 2 - 26); x.fillText('ALT', W - 38, H / 2 - 26);
       x.fillText((s.vs > -20 && s.vs < 20 ? 0 : fmt(r10(s.vs))) + ' fpm', W - 38, H / 2 + 28);
+      drawHsi(x, s);
       tex.needsUpdate = true;
+    }
+
+    // v1.41 (Wayne): a stylized HSI in the lower half of the Pilot view's display: compass card turning with magnetic heading
+    // (WMM-2025 at the airstrip, from the page), the course pointer on the chosen runway's final course, and a deviation bar
+    // off the extended centerline (full scale 1 NM, narrowing to 0.3 NM over the last 2 NM, like GPS approach scaling). Advisory only.
+    function drawHsi(x, s){
+      const y0 = 192, cx = 128, cy = 278, R = 60, mv = data.magVar || 0, n360 = a => ((Math.round(a) % 360) + 360) % 360;
+      const hdg = deg(s.h) - mv, E = F.P.E, crs = deg(Math.atan2(E.d[0], -E.d[1])) - mv;
+      x.save(); x.fillStyle = '#0d1218'; x.fillRect(0, y0, 256, 160); x.strokeStyle = '#2a3440'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, y0 + 1); x.lineTo(256, y0 + 1); x.stroke();
+      x.translate(cx, cy);
+      x.save(); x.rotate(rad(-hdg));   // the card
+      x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      for (let a = 0; a < 360; a += 5){ x.save(); x.rotate(rad(a)); x.lineWidth = a % 10 ? 1 : 1.6; x.beginPath(); x.moveTo(0, -R); x.lineTo(0, -R + (a % 10 ? 5 : 9)); x.stroke();
+        if (a % 30 === 0){ x.font = `bold ${a % 90 ? 11 : 13}px Arial, Helvetica, sans-serif`; x.fillText(a % 90 ? String(a / 10) : 'NESW'[a / 90], 0, -R + 19); } x.restore(); }
+      x.restore();
+      const dev = (() => { const T = E.T, r = [-E.d[1], E.d[0]], xt = (s.x - T[0]) * r[0] + (s.z - T[1]) * r[1], d = Math.max(0, s.toThr);   // + = right of the centerline
+        const fs = (d > 2 * NM ? 1 : .3 + .7 * d / (2 * NM)) * NM; return Math.max(-1, Math.min(1, xt / fs)); })();
+      x.save(); x.rotate(rad(crs - hdg));   // the course pointer and deviation bar
+      x.fillStyle = '#fff'; [-2, -1, 1, 2].forEach(i => { x.beginPath(); x.arc(i * R * .22, 0, 2.6, 0, 2 * Math.PI); x.fill(); });
+      x.strokeStyle = '#d14fd1'; x.fillStyle = '#d14fd1'; x.lineWidth = 4; x.lineCap = 'butt';
+      x.beginPath(); x.moveTo(0, -R + 12); x.lineTo(0, -R * .45); x.moveTo(0, R * .45); x.lineTo(0, R - 6); x.stroke();
+      x.beginPath(); x.moveTo(0, -R + 4); x.lineTo(-7, -R + 15); x.lineTo(7, -R + 15); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(-dev * R * .44, -R * .42); x.lineTo(-dev * R * .44, R * .42); x.stroke();   // right of course: the bar shows the course to the left
+      x.restore();
+      x.fillStyle = '#ffd200'; x.beginPath(); x.moveTo(0, -9); x.lineTo(2, -2); x.lineTo(9, 1); x.lineTo(9, 3); x.lineTo(2, 2); x.lineTo(1.5, 6); x.lineTo(4, 8); x.lineTo(-4, 8); x.lineTo(-1.5, 6); x.lineTo(-2, 2); x.lineTo(-9, 3); x.lineTo(-9, 1); x.lineTo(-2, -2); x.closePath(); x.fill();
+      x.restore();
+      x.fillStyle = '#fff'; x.beginPath(); x.moveTo(cx, cy - R + 2); x.lineTo(cx - 5, cy - R - 6); x.lineTo(cx + 5, cy - R - 6); x.closePath(); x.fill();   // lubber line
+      x.fillStyle = 'rgba(10,14,20,.9)'; x.fillRect(cx - 24, y0 + 3, 48, 18); x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(cx - 24, y0 + 3, 48, 18);
+      x.fillStyle = '#fff'; x.font = 'bold 14px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n360(hdg) || 360).padStart(3, '0') + '°', cx, y0 + 12.5);
+      x.font = '11px Arial, Helvetica, sans-serif'; x.textAlign = 'left'; x.fillStyle = '#9fb0c2'; x.fillText('CRS', 6, y0 + 136); x.fillStyle = '#d14fd1'; x.font = 'bold 13px Arial, Helvetica, sans-serif'; x.fillText(String(n360(crs) || 360).padStart(3, '0') + '°', 6, y0 + 150);
+      x.textAlign = 'right'; x.font = '11px Arial, Helvetica, sans-serif'; x.fillStyle = '#9fb0c2'; x.fillText('RWY ' + E.id, 250, y0 + 136); x.fillStyle = '#fff'; x.font = 'bold 13px Arial, Helvetica, sans-serif';
+      x.fillText(s.toThr > 30 ? (s.toThr / NM).toFixed(1) + ' NM' : '—', 250, y0 + 150);
     }
 
     // v1.27 (Wayne, LCS): only what passes the terrain checks can be flown: straight-ins out to the visual-approach check's
@@ -832,7 +867,7 @@
     function panelHtml(){
       fixChoice();
       const E = ends(), bt = (k, val, t) => { const dis = k === 'rw' ? !rwOk(+val) : k === 'kind' ? !allowed(FP.rw, val) : k === 'entry' ? (val === 'mid' && /^[LR]$/.test(FP.kind) && !midOk()) : false;
-        return `<button type="button" data-k="${k}" data-val="${val}" aria-pressed="${!dis && String(FP[k]) === String(val)}"${dis ? ' disabled' : ''}>${t}</button>`; };
+        return `<button type="button" data-k="${k}" data-val="${val}" aria-pressed="${!dis && String(FP[k]) === String(val)}"${dis ? ` disabled aria-label="${t} (${tx('not available', 'no disponible')})"` : ''}>${dis ? '<span class="nx" aria-hidden="true">✕</span>' : ''}${t}</button>`; };   // v1.41: an ✕ as well as dimming, so it reads as not available on iOS (no hover) (Wayne)
       const anyOk = E.some((x, i) => rwOk(i)), why = [];
       { const seen = {}; ['L', 'R', '5', '3', '1'].forEach(k => { const w = whyNot(FP.rw, k); if (!w) return;
         const lab = k === 'L' ? tx('Left traffic', 'Izquierda') : k === 'R' ? tx('Right traffic', 'Derecha') : k + ' NM';
@@ -998,8 +1033,42 @@
       const agl = (s.alt - s.gnd) * FT, P = F.P;
       const where = s.toThr > 30 ? `${(s.toThr / NM).toFixed(1)} NM ${tx('to threshold', 'al umbral')}` : tx('on the runway', 'en la pista');
       const aglCls = agl < -1 ? 'bad' : (agl < 300 && s.toThr > NM) ? 'low' : '';
-      fhud.innerHTML = `<b>RWY ${P.E.id} · ${P.name}</b> · ${s.ph === 'entry' && P.mid ? tx('crossing midfield', 'cruce a medio campo') : (PH[s.ph] || s.ph)}<br>GS ${Math.round(s.v / KT)} kt · VS ${s.vs > -20 && s.vs < 20 ? 0 : fmt(r10(s.vs))} fpm<br>${fmt(r10(s.alt * FT))}' MSL · <span class="${aglCls}">${agl < -1 ? tx('TERRAIN', 'TERRENO') : fmt(r10(Math.max(0, agl))) + "' AGL"}</span><br>${where}`;
-      syncBar();
+      fhudT.innerHTML = `<b>RWY ${P.E.id} · ${P.name}</b> · ${s.ph === 'entry' && P.mid ? tx('crossing midfield', 'cruce a medio campo') : (PH[s.ph] || s.ph)}<br>GS ${Math.round(s.v / KT)} kt · VS ${s.vs > -20 && s.vs < 20 ? 0 : fmt(r10(s.vs))} fpm<br>${fmt(r10(s.alt * FT))}' MSL · <span class="${aglCls}">${agl < -1 ? tx('TERRAIN', 'TERRENO') : fmt(r10(Math.max(0, agl))) + "' AGL"}</span><br>${where}`;
+      drawMini(s); syncBar();
+    }
+    // v1.41 (Wayne): a north-up inset map under the readout: the runway, the planned path dashed (light blue for a pattern,
+    // amber for a straight-in, as in the scene), the track flown so far solid white, and the aircraft pointing along its heading
+    function drawMini(s){
+      const P = F.P; if (!P) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(120, fhudT.offsetWidth);
+      if (!P.mb){ let x0 = 1e12, x1 = -1e12, z0 = 1e12, z1 = -1e12; const add = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
+        P.P.forEach(p => add(p.x, p.z)); add(A[0], A[1]); add(B[0], B[1]); P.mb = { x0, x1, z0, z1 }; }
+      const b = P.mb, dx = Math.max(200, b.x1 - b.x0), dz = Math.max(200, b.z1 - b.z0);
+      const h = Math.round(Math.min(w * 1.0, Math.max(w * .55, w * dz / dx), box.clientHeight * .32));
+      if (P.mw !== w || P.mh !== h || P.md !== dpr){ P.mw = w; P.mh = h; P.md = dpr; mini.width = w * dpr; mini.height = h * dpr; mini.style.height = h + 'px'; P.bg = null; }
+      const pad = 16, k = Math.min((w - 2 * pad) / dx, (h - 2 * pad) / dz), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      const X = x => w / 2 + (x - cx) * k, Z = z => h / 2 + (z - cz) * k, hue = P.straight ? '#ffb000' : '#33d1ff';
+      if (!P.bg){   // the parts that don't move, drawn once per size
+        const cv = document.createElement('canvas'); cv.width = mini.width; cv.height = mini.height; const c = cv.getContext('2d'); c.scale(dpr, dpr);
+        c.lineCap = 'round'; c.strokeStyle = '#c8ced6'; c.lineWidth = Math.max(3, (data.widthM || 15) * k);
+        c.beginPath(); c.moveTo(X(A[0]), Z(A[1])); c.lineTo(X(B[0]), Z(B[1])); c.stroke();
+        c.strokeStyle = hue; c.globalAlpha = .9; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.beginPath();
+        P.P.forEach((p, i) => i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+        c.font = '600 10px "IBM Plex Mono", monospace'; c.fillStyle = '#e6ebf0'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        ends().forEach(e => { const q = [e.T[0] - e.d[0] * 9 / k, e.T[1] - e.d[1] * 9 / k]; c.fillText(e.id, X(q[0]), Z(q[1])); });   // each end's number just off its threshold
+        c.fillStyle = '#9fb0c2'; c.textAlign = 'left'; c.fillText('N', 7, 15); c.beginPath(); c.moveTo(10, 2); c.lineTo(6, 9); c.lineTo(14, 9); c.closePath(); c.fill();
+        const nm = [.25, .5, 1, 2, 5].find(n => n * NM * k >= 28) || 5, L = nm * NM * k;   // scale bar
+        c.strokeStyle = '#9fb0c2'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(w - 7 - L, h - 6); c.lineTo(w - 7, h - 6); c.moveTo(w - 7 - L, h - 9); c.lineTo(w - 7 - L, h - 3); c.moveTo(w - 7, h - 9); c.lineTo(w - 7, h - 3); c.stroke();
+        c.textAlign = 'right'; c.textBaseline = 'bottom'; c.fillText(nm + ' NM', w - 7, h - 10);
+        P.bg = cv; }
+      const c = mini.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, mini.width, mini.height); c.drawImage(P.bg, 0, 0); c.scale(dpr, dpr);
+      // flown so far: every sample up to now, then the aircraft itself
+      const Q = P.P; let lo = 0, hi = Q.length - 1; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (Q[m].t <= F.t) lo = m; else hi = m; }
+      c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(X(Q[0].x), Z(Q[0].z));
+      for (let i = 1; i <= lo; i++) c.lineTo(X(Q[i].x), Z(Q[i].z)); c.lineTo(X(s.x), Z(s.z)); c.stroke();
+      c.save(); c.translate(X(s.x), Z(s.z)); c.rotate(s.h);   // heading 0 = north = up; clockwise on screen
+      c.beginPath(); c.moveTo(0, -8); c.lineTo(1.6, -3); c.lineTo(8, 0); c.lineTo(8, 2); c.lineTo(1.6, 1); c.lineTo(1, 5); c.lineTo(3.5, 7); c.lineTo(3.5, 8.5); c.lineTo(-3.5, 8.5); c.lineTo(-3.5, 7); c.lineTo(-1, 5); c.lineTo(-1.6, 1); c.lineTo(-8, 2); c.lineTo(-8, 0); c.lineTo(-1.6, -3); c.closePath();
+      c.fillStyle = '#ffd200'; c.strokeStyle = 'rgba(0,0,0,.85)'; c.lineWidth = 1.2; c.stroke(); c.fill(); c.restore();
     }
     { let drag = null; const el = renderer.domElement;
       el.addEventListener('pointerdown', e => { if (F.on && F.cam === 'pilot'){ drag = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); } });

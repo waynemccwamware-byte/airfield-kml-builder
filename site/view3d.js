@@ -791,7 +791,7 @@
         // panel screens: a live attitude display in front of the pilot, a simple map display beside it
         const scr = (x, w, h, ch = 192, y = B.glY - .15) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = ch; const tex = new THREE.CanvasTexture(cv);
           const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, y, zp + .055); cock.add(m); return { cv, ctx: cv.getContext('2d'), tex }; };
-        U.pfd = scr(-.28, .25, .344, 352, B.glY - .055 - .172);   // v1.41: taller, same top edge: attitude above, HSI below (Wayne) const mfd = scr(.06, .25, .19), mc = mfd.ctx;
+        U.pfd = scr(-.28, .25, .344, 352, B.glY - .055 - .172); const mfd = scr(.06, .25, .19), mc = mfd.ctx;   // v1.41: PFD taller, same top edge: attitude above, HSI below (Wayne)
         mc.fillStyle = '#16222c'; mc.fillRect(0, 0, 256, 192); mc.strokeStyle = 'rgba(120,160,190,.25)'; mc.lineWidth = 1;
         for (let i = 0; i < 256; i += 32){ mc.beginPath(); mc.moveTo(i, 0); mc.lineTo(i, 192); mc.stroke(); } for (let i = 0; i < 192; i += 32){ mc.beginPath(); mc.moveTo(0, i); mc.lineTo(256, i); mc.stroke(); }
         mc.strokeStyle = '#d14fd1'; mc.lineWidth = 4; mc.beginPath(); mc.moveTo(128, 180); mc.lineTo(128, 20); mc.stroke();

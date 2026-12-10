@@ -392,7 +392,11 @@
       });
       // v1.33: FAA obstacles (Mexico coverage limited): red/white striped towers from the terrain model's ground to their AGL height,
       // labeled MSL (AGL). The tower stands on the terrain model, so its top may differ from the FAA's MSL by the model's error.
-      (data.obstacles || []).forEach(o => { const P = toXZ([o.lat, o.lon]), g = hAt(P[0], P[1]), h = Math.max(10, o.agl / FT), r = Math.max(8, Math.min(14, h / 6));   // drawn fatter than life so it reads at a distance, as ForeFlight does
+      // v1.39 (Wayne, LCS): in 3-D only the obstacles that matter to the pattern: within 3 NM of the runway midpoint, or reaching
+      // within 500 ft of TPA; the rest of the 10 NM list stays in the note under the map
+      const tpa3 = data.tpaM != null ? data.tpaM : (hAt(A[0], A[1]) + hAt(B[0], B[1])) / 2 + 1000 / FT, mid3 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      (data.obstacles || []).filter(o => { const P = toXZ([o.lat, o.lon]); return Math.hypot(P[0] - mid3[0], P[1] - mid3[1]) <= 3 * NM || o.msl / FT >= tpa3 - 500 / FT; })
+        .forEach(o => { const P = toXZ([o.lat, o.lon]), g = hAt(P[0], P[1]), h = Math.max(10, o.agl / FT), r = Math.max(8, Math.min(14, h / 6));   // drawn fatter than life so it reads at a distance, as ForeFlight does
         const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12, 1, false), new THREE.MeshLambertMaterial({ map: stripes() }));
         m.position.set(P[0], Y(g) + h / 2, P[1]); m.castShadow = true; over.add(m);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 1.05, 1.5, 12), new THREE.MeshBasicMaterial({ color: 0x20242b })); cap.position.set(P[0], Y(g) + h + .75, P[1]); over.add(cap);

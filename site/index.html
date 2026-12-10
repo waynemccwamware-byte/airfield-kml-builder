@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.38 (09-Dec-2026), via Netlify preview: Fly the approach adds a pattern entry, crossing midfield at TPA perpendicular to the runway from the non-pattern side and turning onto downwind (FAA "Pattern Precision": cross midfield at PA, then turn to join the downwind), for left or right traffic; greyed out when the crossing comes within 300 ft of terrain or an FAA obstacle; attitude display now moves with pitch too (a v1.32 slip had dropped it) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.37 (09-Dec-2026), via Netlify preview: FAA obstacles count in the terrain checks (Wayne). Visual approach corridor (0.5–10 NM: shortens the line beyond 3 NM, warns or removes it inside 3 NM), the inside-0.5 NM rule, the 20:1 surface, and the pattern's 300 ft check all take an obstacle in the sampled slice at its FAA MSL top, with no 50 ft terrain-model allowance (a listed height, not model noise). Whenever an obstacle is the high point, the card, map tooltip, KML/pack description, pattern note and 3-D label say so (type, AGL, MSL). Caution, How this works and sources say the check uses the FAA list, with its limited Mexico coverage. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.36 (09-Dec-2026), via Netlify preview: Fly the approach has engine sound made in the browser (Web Audio, no files), the same for both aircraft, kept low and building over a couple of seconds; power follows the approach and eases to idle through the flare and touchdown; speaker button mutes it, remembered per device (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.35 (09-Dec-2026), via Netlify preview: the obstacle note folds — one summary line (count within 10 NM · limited Mexico coverage) with the amber chevron, folded by default; the full text and disclaimer inside (Wayne). -->
@@ -695,7 +696,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.37</span>
+    <span class="ver mono">v1.38</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -2555,7 +2556,7 @@ ${visNearHtml(e)}
     $('map').hidden = in3d; $('map3d').hidden = !in3d; $('btnPick').hidden = in3d;
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
-      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.37'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.38'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

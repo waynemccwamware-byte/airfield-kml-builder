@@ -87,13 +87,30 @@
   const ES = !!(window.ggpLang && window.ggpLang.es), tx = (en, es) => ES ? es : en;
   const rwyKey = d => [d.a, d.b].map(p => p[0].toFixed(6) + ',' + p[1].toFixed(6)).join('|');
 
+  // v1.40 (Wayne): expand the 3-D view (and Fly the approach) to fill the window, like the 2-D map's expand button; Esc or the
+  // same button to come back. The view moves to <body> while expanded (a card above it would hold position:fixed to itself).
+  let big3 = false;
+  const ICON_B3 = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+  const ICON_S3 = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
+  function setBig3(box, on){
+    big3 = on;
+    if (on && box.parentElement !== document.body){ const ph = document.createElement('div'); ph.id = 'map3dHome'; box.before(ph); document.body.appendChild(box); }
+    else if (!on){ const ph = document.getElementById('map3dHome'); if (ph) ph.replaceWith(box); }
+    box.classList.toggle('big', on); document.body.classList.toggle('map-big', on);
+    const b = box.querySelector('.v3-big'); if (b){ const t = on ? tx('Back to the normal size (Esc)', 'Volver al tamaño normal (Esc)') : tx('Expand to fill the window', 'Expandir a toda la ventana');
+      b.innerHTML = on ? ICON_S3 : ICON_B3; b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', String(on)); }
+    if (!on) setTimeout(() => box.scrollIntoView({ block: 'nearest' }), 60);
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && big3 && S && !e.defaultPrevented) setBig3(S.box, false); });
   async function open(box, data){
     if (S && S.alive && S.box === box && S.key === rwyKey(data) && S.update){ S.update(data); return; }
-    close();
+    const keepBig = big3; close(true);
     box.innerHTML = `<div class="v3-load">${tx('Loading 3-D…', 'Cargando 3-D…')}</div><div class="v3-cau" hidden>${tx('<b>Advisory only</b> · for situational awareness · not for navigation', '<b>Solo orientativa</b> · para conciencia situacional · no apta para navegación')}</div>
       <div class="v3-ctl"><div class="v3-grp" role="group" aria-label="${tx('3-D view', 'Vista 3-D')}"></div><div class="v3-grp" role="group" aria-label="${tx('Relief', 'Relieve')}"><button data-ex="1" aria-pressed="true">1×</button><button data-ex="1.5" aria-pressed="false">1.5×</button><button data-ex="2" aria-pressed="false">2×</button></div></div>
-      <div class="v3-hud"></div>
+      <div class="v3-hud"></div><button type="button" class="v3-big"></button><button type="button" class="v3-flybtn">${tx('Fly the approach', 'Volar la aproximación')}</button>
       <div class="v3-north" title="${tx('True north', 'Norte verdadero')}" aria-label="${tx('North arrow', 'Flecha del norte')}"><svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="18" fill="rgba(16,20,26,.72)" stroke="#3a4454"/><path d="M20 9 L25 24 L20 21.5 L15 24 Z" fill="#ff5a4a"/><text x="20" y="35" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-weight="700" font-size="9" fill="#fff">N</text></svg></div>`;
+    { const bb = box.querySelector('.v3-big'); bb.addEventListener('click', e => { e.stopPropagation(); setBig3(box, !big3); }); setBig3(box, keepBig);
+      box.querySelector('.v3-flybtn').addEventListener('click', e => { e.stopPropagation(); flyPanel(); }); }   // the page's Fly button is out of reach while expanded
     const status = t => { const el = box.querySelector('.v3-load'); if (el){ el.hidden = !t; el.textContent = t || ''; } };
     const my = S = { box, alive: true, key: rwyKey(data) };
     try {
@@ -458,7 +475,7 @@
       box.querySelectorAll('[data-ex]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       EX = +b.dataset.ex; rings.forEach(relief); overlays(); fly(current); }));
     const hud = box.querySelector('.v3-hud'), north = box.querySelector('.v3-north'), cau = box.querySelector('.v3-cau');
-    const place = () => { const t = (cau.hidden ? 0 : cau.offsetTop + cau.offsetHeight) + 8; hud.style.top = (t + 4) + 'px'; north.style.top = t + 'px'; };   // v0.83: below the caution banner
+    const place = () => { const t = (cau.hidden ? 0 : cau.offsetTop + cau.offsetHeight) + 8; hud.style.top = (t + 4) + 'px'; north.style.top = t + 'px'; const bb = box.querySelector('.v3-big'); if (bb) bb.style.top = (t + 48) + 'px'; const fb = box.querySelector('.v3-flybtn'); if (fb) fb.style.top = (t + 48) + 'px'; };   // v0.83: below the caution banner
     const size = () => { place(); const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(size); ro.observe(box);
     let sharp = '';
@@ -926,10 +943,10 @@
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
       F.model = aircraft(FP.ac); scene.add(F.model);
       ctl.hidden = true; hud.hidden = true; bar.hidden = false; fhud.hidden = false; bar.innerHTML = barHtml();
-      my.flying = true; overlays(); setCam(F.cam || 'chase'); syncBar(); F.last = performance.now(); window.dispatchEvent(new Event('resize'));
+      my.flying = true; box.classList.add('flying'); overlays(); setCam(F.cam || 'chase'); syncBar(); F.last = performance.now(); window.dispatchEvent(new Event('resize'));
     }
     function flyEnd(){
-      if (!F.on) return; F.on = false; F.play = false; my.flying = false; overlays(); sndOff();
+      if (!F.on) return; F.on = false; F.play = false; my.flying = false; box.classList.remove('flying'); overlays(); sndOff();
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); F.model = null; }
       bar.hidden = true; fhud.hidden = true; pit.hidden = true; ctl.hidden = false; hud.hidden = false;
       controls.enabled = true; controls.autoRotate = false; controls.minDistance = 40; camera.fov = 50; camera.near = 1; camera.updateProjectionMatrix(); fly(current);
@@ -1028,7 +1045,7 @@
     })();
   }
 
-  function close(){ if (!S) return; S.alive = false; try { S.dispose && S.dispose(); } catch(e){} S.box.innerHTML = ''; S = null; }
+  function close(keepBig){ if (!keepBig && big3 && S) setBig3(S.box, false); if (!S) return; S.alive = false; try { S.dispose && S.dispose(); } catch(e){} S.box.innerHTML = ''; S = null; }
   // v1.25: open the Fly the approach panel (after open() has built the scene, or as soon as it does)
   function flyPanel(){ if (S && S.flyPanel) S.flyPanel(); else if (S) S.wantFly = true; }
   window.View3D = { open, close, flyPanel };

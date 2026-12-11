@@ -357,11 +357,14 @@
     // v1.42 (Wayne): OpenStreetMap buildings within about 2 km of the airstrip (netlify/functions/osmbld.js, a week's cache per
     // airstrip), as boxes on the terrain model: OSM's height or floor count where tagged (rare in Mexico), otherwise a stylized
     // height by use. A picture aid only, like everything else here; FAA obstacles stay the only obstacles checked.
-    let BLDF = null;
+    let BLDF = null, BLDSRC = '';
     const BSTYL = { Residential: 6, Commercial: 10, Industrial: 9, Government: 10, Education: 9, Assembly: 10, Agriculture: 5, 'Utility and Misc': 4 };
     const bC = [(data0.a[0] + data0.b[0]) / 2, (data0.a[1] + data0.b[1]) / 2];
-    fetch(`/.netlify/functions/osmbld?lat=${bC[0].toFixed(4)}&lon=${bC[1].toFixed(4)}`).then(r => r.ok ? r.json() : null)
-      .then(j => { if (!j || !my.alive) return; BLDF = j.features || []; if (over) addBuildings(); }).catch(() => {});
+    // v1.42: OpenStreetMap and Microsoft's machine-detected footprints both asked; the one with more buildings is drawn (Wayne, SQA:
+    // OpenStreetMap had 18 buildings, the town's houses unmapped)
+    const getB = fn => fetch(`/.netlify/functions/${fn}?lat=${bC[0].toFixed(4)}&lon=${bC[1].toFixed(4)}`).then(r => r.ok ? r.json() : null).catch(() => null);
+    Promise.all([getB('osmbld'), getB('msbld')]).then(([o, m]) => { if (!my.alive) return; const a = (o && o.features) || [], b = (m && m.features) || [];
+      BLDF = b.length > a.length ? b : a; BLDSRC = b.length > a.length ? 'Microsoft' : 'OpenStreetMap'; if (over && BLDF.length) addBuildings(); });
     function addBuildings(){
       const pos = [], col = [], cM = new THREE.Color(0xe2ddd2), cS = new THREE.Color(0xc9c2b4);
       for (const f of BLDF){ const ring = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0]; if (!ring || ring.length < 4) continue;

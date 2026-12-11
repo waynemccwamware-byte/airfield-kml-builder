@@ -354,6 +354,31 @@
       for (let t = 0; t < L; t += on + off){ const l = Math.min(on, L - t), c = new THREE.Vector3(p0[0], p0[1], p0[2]).addScaledVector(d, t + l / 2);
         const m = new THREE.Mesh(rodGeo, mat); m.position.copy(c); m.quaternion.copy(qn); m.scale.set(2, l, 2); over.add(m); patDash.push(m); }
     }
+    // v1.42 (Wayne): OpenStreetMap buildings within about 2 km of the airstrip (netlify/functions/osmbld.js, a week's cache per
+    // airstrip), as boxes on the terrain model: OSM's height or floor count where tagged (rare in Mexico), otherwise a stylized
+    // height by use. A picture aid only, like everything else here; FAA obstacles stay the only obstacles checked.
+    let BLDF = null, BLDSRC = '';
+    const BSTYL = { Residential: 6, Commercial: 10, Industrial: 9, Government: 10, Education: 9, Assembly: 10, Agriculture: 5, 'Utility and Misc': 4 };
+    const bC = [(data0.a[0] + data0.b[0]) / 2, (data0.a[1] + data0.b[1]) / 2];
+    // v1.42: OpenStreetMap and Microsoft's machine-detected footprints both asked; the one with more buildings is drawn (Wayne, SQA:
+    // OpenStreetMap had 18 buildings, the town's houses unmapped)
+    const getB = fn => fetch(`/.netlify/functions/${fn}?lat=${bC[0].toFixed(4)}&lon=${bC[1].toFixed(4)}`).then(r => r.ok ? r.json() : null).catch(() => null);
+    Promise.all([getB('osmbld'), getB('msbld')]).then(([o, m]) => { if (!my.alive) return; const a = (o && o.features) || [], b = (m && m.features) || [];
+      BLDF = b.length > a.length ? b : a; BLDSRC = b.length > a.length ? 'Microsoft' : 'OpenStreetMap'; if (over && BLDF.length) addBuildings(); });
+    function addBuildings(){
+      const pos = [], col = [], cM = new THREE.Color(0xe2ddd2), cS = new THREE.Color(0xc9c2b4);
+      for (const f of BLDF){ const ring = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0]; if (!ring || ring.length < 4) continue;
+        const pr = f.properties || {}, ht = pr.HEIGHT > 0 ? pr.HEIGHT : (BSTYL[pr.OCC_CLS] || 5), cc = pr.HEIGHT > 0 ? cM : cS;
+        const pts = ring.map(([lon, lat]) => toXZ([lat, lon])); pts.pop(); if (pts.length < 3) continue;
+        const base = Math.min(...pts.map(p => Y(hAt(p[0], p[1])))) - 1, top = base + 1 + ht;
+        for (let i = 0; i < pts.length; i++){ const a2 = pts[i], b3 = pts[(i + 1) % pts.length];
+          pos.push(a2[0], base, a2[1], b3[0], base, b3[1], b3[0], top, b3[1], a2[0], base, a2[1], b3[0], top, b3[1], a2[0], top, a2[1]); for (let k = 0; k < 6; k++) col.push(cc.r, cc.g, cc.b); }
+        let tri; try { tri = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []); } catch (e){ tri = []; }
+        tri.forEach(t => t.forEach(k => { pos.push(pts[k][0], top, pts[k][1]); col.push(cc.r, cc.g, cc.b); })); }
+      if (!pos.length) return;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; over.add(m);
+    }
     function overlays(){
       patDash = []; for (const k in rodMat) delete rodMat[k]; stripeTex = null;   // v1.33: the old overlay's texture is disposed below
       if (over){ scene.remove(over); over.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
@@ -423,6 +448,7 @@
         m.position.set(P[0], Y(g) + h / 2, P[1]); m.castShadow = true; over.add(m);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 1.05, 1.5, 12), new THREE.MeshBasicMaterial({ color: 0x20242b })); cap.position.set(P[0], Y(g) + h + .75, P[1]); over.add(cap);
         over.add(label(`${fmt(o.msl)}' MSL (${o.agl}' AGL)`, '#ff8a75', P[0], Y(g) + h + 25, P[1])); });
+      if (BLDF) addBuildings();
       if (data.xp){ const g = xpGroup(data.xp); g.scale.y = 1; over.add(g); }
       // sun shadows centered on the ramp (X-Plane tab) or the airstrip middle
       const sc = data.xp && data.xp.spot ? toXZ(data.xp.spot) : mid, sy = Y(hAt(sc[0], sc[1]));

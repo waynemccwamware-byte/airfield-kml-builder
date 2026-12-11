@@ -38,6 +38,12 @@
 
   // tile caches for the page (a promise per tile)
   const TT = new Map(), IT = new Map();
+  // v1.43 (Wayne; from Fly the Route v0.87, where iPhone Safari ran out of memory in 3-D): on phones imagery mosaics are at most
+  // 2,048 px a side and their tile images aren't kept once drawn; every mosaic canvas is emptied once the GPU has it; the WebGL
+  // context is released when the view closes
+  const PHONE = (() => { try { return matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 520; } catch (e){ return false; } })();
+  const MAXPX = PHONE ? 2048 : 4096;
+  const freeOnUpload = tex => { tex.onUpdate = () => { tex.onUpdate = null; const c = tex.image; setTimeout(() => { if (c && c.width > 64){ c.width = 1; c.height = 1; } }, 0); }; return tex; };
   function terrainTile(z, x, y){
     const k = z + '/' + x + '/' + y; if (TT.has(k)) return TT.get(k);
     const p = (async () => {
@@ -77,9 +83,10 @@
       const u = Math.max(0, Math.min(1, px - i)), v = Math.max(0, Math.min(1, py - j)), g = (a, b) => t.a[b * t.w + a];
       return g(i,j)*(1-u)*(1-v) + g(i+1,j)*u*(1-v) + g(i,j+1)*(1-u)*v + g(i+1,j+1)*u*v; };
     const W = (I.tx1 - I.tx0 + 1) * 256, H = (I.ty1 - I.ty0 + 1) * 256, cv = document.createElement('canvas');
-    const K = Math.min(1, 4096 / Math.max(W, H)); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
+    const K = Math.min(1, MAXPX / Math.max(W, H)); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
     const cx = cv.getContext('2d'); cx.fillStyle = '#6b6252'; cx.fillRect(0, 0, cv.width, cv.height);
     I.list.forEach(([x, y], i) => { if (ims[i]) cx.drawImage(ims[i], (x - I.tx0) * 256 * K, (y - I.ty0) * 256 * K, 256 * K + 1, 256 * K + 1); });
+    if (PHONE) I.list.forEach(([x, y]) => IT.delete(ring.iz + '/' + x + '/' + y));
     return { elevM, cv, I };
   }
 
@@ -175,7 +182,7 @@
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       const r = { ...spec, cell, H, g, hole: 0 };
       setIndex(r);
-      const tex = new THREE.CanvasTexture(L.cv); tex.anisotropy = aniso;
+      const tex = freeOnUpload(new THREE.CanvasTexture(L.cv)); tex.anisotropy = aniso;
       r.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); r.mesh.receiveShadow = rings.length > 0;
       scene.add(r.mesh);
       if (parent){ parent.hole = half - 2 * parent.cell; setIndex(parent); }
@@ -1127,7 +1134,7 @@
       { const dir = new THREE.Vector3(); camera.getWorldDirection(dir); north.style.transform = `rotate(${(-Math.atan2(dir.x, -dir.z)) * 180 / Math.PI}deg)`; }
       renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
     loop();
-    my.dispose = () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); renderer.dispose(); };
+    my.dispose = () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); renderer.dispose(); try { renderer.forceContextLoss(); } catch (e){} };
 
     // the two inner rings, after the first picture is up
     (async () => {

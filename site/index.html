@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.52 (12-Dec-2026, via Netlify preview; Wayne, MMLT / MMTJ): (1) ICAO runways take OpenStreetMap's ends (traced from imagery) where OSM has the same runway, OurAirports keeping numbers, width, surface and displaced thresholds; step 3 says how far the ends moved. (2) 3-D view (view3d.js): the terrain model is graded under every runway (a straight line fitted along the centerline, 30 m either side and 60 m past the ends, blended back over 120 m), for AFAC airstrips too; Fly the approach touches down on it; the page's terrain checks still use the raw model. (3) 3-D obstacles: every tower near the pattern and finals is still drawn, but only the ones that matter are labeled (within 500 ft of TPA or above, within 300 ft below a 3° final inside 0.5 NM of an extended centerline to 5 NM, or the tallest drawn). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.51 (12-Dec-2026, via Netlify preview): searching by name also finds ICAO airports (apt.js ?q=: OurAirports airports with an ICAO code, any country, larger first, Mexico's listed first), shown at the top of the results, e.g. "Loreto" → MMLT (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.50 (12-Dec-2026, via Netlify preview): ICAO airports, preview-only (Wayne): type an ICAO (or FAA / IATA) code in step 1, any country, and the airport opens with its runways from OurAirports (netlify/functions/apt.js; ends, widths, surfaces; closed runways and helipads left out), ramp and taxiways from OpenStreetMap, the traffic pattern (app defaults, TPA 1,000 ft above the airport elevation) and visual approaches with the same terrain checks, the 3-D view and Fly the approach. No ForeFlight, Garmin Pilot or X-Plane output (they already have ICAO airports): those tabs, Edit runway ends, the airfield box and How this works are hidden. Two or more runways: Runway buttons under the map pick the one the pattern, visual approaches and Fly the approach use. Displaced thresholds are listed but not modeled. Obstacles: the FAA file is Mexico-only, so outside Mexico the note says none are loaded. Deep link ?icao=MMLT[&rwy=16][&view=3d][&embed=1] for Planning Emergency Airstrips v0.33's Preview; the last ICAO airport is remembered like an airstrip. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.49 (12-Dec-2026): CDN fallback: if jsDelivr drops the request, Leaflet (script and stylesheet) and three.js load from cdnjs, then unpkg (same versions) (Wayne). -->
@@ -766,7 +767,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.51</span>
+    <span class="ver mono">v1.52</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -1545,7 +1546,19 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }
   // fresh copies each build (build() sets the primary's width); OpenStreetMap's runways only when OurAirports has no ends
   function icaoRwys(r){
-    if (r.oaRwys.length) return { L: r.oaRwys.map(x => ({ ...x, a: x.a.slice(), b: x.b.slice() })), src: 'oa' };
+    // v1.52 (Wayne, MMLT: OurAirports' RWY 16 end sat 133 m off the runway): where OpenStreetMap has the same runway (heading
+    // within 8°, its middle within 150 m of OurAirports' centerline and 600 m along it), its ends — traced from imagery — are
+    // used; OurAirports keeps the numbers, width, surface and displaced thresholds
+    if (r.oaRwys.length) return { src: 'oa', L: r.oaRwys.map(x => {
+      const o = { ...x, a: x.a.slice(), b: x.b.slice() };
+      if (osm && osm.runways.length){
+        const h = brg(o.a, o.b), M = [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
+        const m = osm.runways.map(w => { const hw = brg(w.a, w.b), d = Math.min(Math.abs(angDiff(hw, h)), Math.abs(angDiff(hw, h + 180))), Mw = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], tk = track(o.a, o.b, Mw);
+          return { w, d, cross: Math.abs(tk.cross), along: Math.abs(tk.along - tk.len / 2) }; }).filter(c => c.d <= 8 && c.cross <= 150 && c.along <= 600).sort((p, q) => p.cross - q.cross)[0];
+        if (m){ const same = dist(m.w.a, o.a) + dist(m.w.b, o.b) <= dist(m.w.a, o.b) + dist(m.w.b, o.a), A = same ? m.w.a : m.w.b, B = same ? m.w.b : m.w.a;
+          o.osmFix = { id: m.w.id, dA: dist(A, o.a), dB: dist(B, o.b), lenM: dist(A, B) }; o.a = A.slice(); o.b = B.slice(); }
+      }
+      return o; }) };
     if (osm && osm.runways.length) return { src: 'osm', L: osm.runways.map((x, k) => {
       const o = { ...x, k }, pr = (x.ref || '').split('/').map(s => s.trim());
       if (pr.length === 2 && pr.every(s => /^\d/.test(s))){ const tb = brg(x.a, x.b), n = s => parseInt(s, 10) * 10;
@@ -1564,6 +1577,10 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     const desc = x => `<b>${esc(x.labA && x.labB ? x.labA + '/' + x.labB : (x.ref || '?'))}</b> <span class="mono">${Math.round(x.lenFt || dist(x.a, x.b) / 0.3048).toLocaleString('en-US')}${x.widFt ? ' × ' + Math.round(x.widFt) : ''} ft</span> ${esc(surfLabel(x))}`;
     if (src === 'oa'){
       add('ok', (ES ? `OurAirports tiene ${runways.length === 1 ? 'una pista' : runways.length + ' pistas'} con la posición de sus extremos: ` : `OurAirports has ${runways.length === 1 ? 'a runway' : runways.length + ' runways'} with end positions: `) + byK.map(desc).join(' · ') + '.');
+      const fixed = byK.filter(x => x.osmFix);
+      if (fixed.length) add('info', (ES ? 'Posición de los extremos de OpenStreetMap (trazada sobre imágenes), por encima de la de OurAirports: ' : 'Runway end positions from OpenStreetMap (traced from imagery) in place of OurAirports\': ')
+        + fixed.map(x => `<b>${esc(x.labA)}/${esc(x.labB)}</b> ${ES ? 'extremos a' : 'ends'} ${Math.round(x.osmFix.dA)} m / ${Math.round(x.osmFix.dB)} m ${ES ? 'de los de OurAirports' : 'from OurAirports\''}, ${ES ? 'largo' : 'length'} ${Math.round(x.osmFix.lenM).toLocaleString('en-US')} m (${Math.round(x.osmFix.lenM / 0.3048).toLocaleString('en-US')} ft) ${ES ? 'contra' : 'vs'} ${Math.round(x.lenFt || 0).toLocaleString('en-US')} ft`).join(' · ')
+        + (ES ? '. Si el largo difiere, OpenStreetMap puede incluir una zona de parada o de sobrepaso.' : '. Where the lengths differ, OpenStreetMap may include an overrun or stopway.'));
       const skip = r.nAll - r.oaRwys.length;
       if (skip > 0) add('info', ES ? `${skip === 1 ? 'Otra pista queda' : skip + ' pistas más quedan'} fuera (cerrada, helipuerto o sin posición de sus extremos).` : `${skip === 1 ? 'One more runway is' : skip + ' more runways are'} left out (closed, helipad or no end positions).`);
     } else if (src === 'osm') add('warn', (ES ? 'OurAirports no da la posición de los extremos aquí, así que las pistas vienen de OpenStreetMap: ' : 'OurAirports gives no runway end positions here, so the runways come from OpenStreetMap: ') + byK.map(desc).join(' · ') + '.');
@@ -2820,7 +2837,7 @@ ${visNearHtml(e)}
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
       try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.2'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
-        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.47'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.52'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

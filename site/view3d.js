@@ -1,5 +1,7 @@
 /* Mexican Airstrips for your EFB and Sim — 3-D view.
    v0.72 (19-Nov-2026, from the approved SQA mockup); v0.77 pattern without AFAC elevation; v0.82 north-up start.
+   v1.52 (12-Dec-2026, Wayne, MMLT / MMTJ): terrain graded under every runway (line fit along the centerline, blended back over
+   120 m); obstacle towers all drawn but only key ones labeled (near or above TPA, under a 3° final, or the tallest).
    v1.12 (02-Dec-2026, from the approved SBY mockup, Wayne: "the ramp view is awesome"):
    - three nested rings instead of one: the base ±20 NM (Esri z12 imagery, terrain z12), a middle ring ±3.9 km (Esri z15,
      terrain z13) and an inner ring ±580 m (Esri at the airfield's own depth, up to z18 ≈ 0.6 m/pixel; terrain z14). The
@@ -168,14 +170,46 @@
       return H[j*N+i]*(1-u)*(1-v) + H[j*N+i+1]*u*(1-v) + H[(j+1)*N+i]*(1-u)*v + H[(j+1)*N+i+1]*u*v; };
     const hAt = (x, z) => { for (let k = rings.length - 1; k >= 0; k--){ const v = ringH(rings[k], x, z); if (v != null) return v; } return 0; };
     const Y = h => h * EX;
+    // v1.52 (Wayne, MMLT): runways graded in the terrain model. Under each runway (plus 30 m each side and 60 m past each end)
+    // the ground is set to a straight line fitted to the model's heights along the centerline, blending back to the raw model
+    // over the next 120 m, so a long runway no longer follows a few meters of elevation-model noise. Fly the approach touches
+    // down on the graded surface. A picture aid only; the terrain checks in the page still use the raw model.
+    const GRADE_FLAT = 30, GRADE_END = 60, GRADE_BLEND = 120;
+    let grades = null;
+    const gradeSetup = L => {
+      grades = [];
+      for (const rw of (data0.rwys || [])){
+        const p = rw.poly; if (!p || p.length < 4) continue;
+        const mid = (u, v) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2], a = toXZ(mid(p[0], p[3])), b = toXZ(mid(p[1], p[2]));
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 50) continue;
+        const ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len, wid = Math.hypot(...[0, 1].map(k => toXZ(p[0])[k] - toXZ(p[3])[k]));
+        const n = Math.max(4, Math.ceil(len / 30)); let sx = 0, sy = 0, sxx = 0, sxy = 0, m = 0;
+        for (let i = 0; i <= n; i++){ const t = len * i / n, ll = toLL(a[0] + ux * t, a[1] + uz * t), h = L.elevM(ll[0], ll[1]); if (!isFinite(h)) continue; sx += t; sy += h; sxx += t * t; sxy += t * h; m++; }
+        if (m < 3) continue;
+        const k = (m * sxy - sx * sy) / (m * sxx - sx * sx || 1), c = (sy - k * sx) / m;
+        grades.push({ a, ux, uz, len, half: wid / 2 + GRADE_FLAT, k, c });
+      }
+    };
+    const grade = (x, z, h) => {
+      if (!grades || !grades.length || !isFinite(h)) return h;
+      let best = 0, gh = h;
+      for (const g of grades){
+        const dx = x - g.a[0], dz = z - g.a[1], t = dx * g.ux + dz * g.uz, c = Math.abs(-dx * g.uz + dz * g.ux);
+        const out = Math.max(0, c - g.half, -GRADE_END - t, t - g.len - GRADE_END); if (out >= GRADE_BLEND) continue;
+        const f = 1 - out / GRADE_BLEND, w = f * f * (3 - 2 * f), line = g.c + g.k * Math.max(0, Math.min(g.len, t));
+        if (w > best){ best = w; gh = line; }
+      }
+      return h + (gh - h) * best;
+    };
     function addRing(spec, L){
+      if (!grades) gradeSetup(L);
       const N = spec.N, half = spec.half, cell = 2 * half / (N - 1), parent = spec.off ? null : rings[rings.length - 1], blend = cell * 4, [ox, oz] = spec.off || [0, 0];
       const under = spec.off ? (() => { const snap = rings.slice(); return (x, z) => { for (let k = snap.length - 1; k >= 0; k--){ const v = ringH(snap[k], x, z); if (v != null) return v; } return null; }; })() : null;
       const H = new Float32Array(N * N), pos = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2);
       const { tx0, ty0, tx1, ty1 } = L.I, spanX = tx1 - tx0 + 1, spanY = ty1 - ty0 + 1;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){
         const x = -half + i * cell + ox, z = -half + j * cell + oz, k = j * N + i, ll = toLL(x, z);
-        let h = L.elevM(ll[0], ll[1]);
+        let h = grade(x, z, L.elevM(ll[0], ll[1]));   // v1.52
         if (parent || under){ const e = half - Math.max(Math.abs(x - ox), Math.abs(z - oz)); if (e < blend){ const p = parent ? ringH(parent, x, z) : under(x, z); if (p != null){ const w = e / blend; h = p * (1 - w) + h * w; } } }
         H[k] = h; pos[k*3] = x; pos[k*3+2] = z;
         const [mx, my2] = merc(ll[0], ll[1], spec.iz); uv[k*2] = (mx - tx0) / spanX; uv[k*2+1] = 1 - (my2 - ty0) / spanY;
@@ -451,12 +485,19 @@
       const mid3 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], nearPath = P => { if (Math.hypot(P[0] - mid3[0], P[1] - mid3[1]) <= 3 * NM) return true;
         const along = (P[0] - mid3[0]) * ux + (P[1] - mid3[1]) * uz, across = Math.abs(-(P[0] - mid3[0]) * uz + (P[1] - mid3[1]) * ux);
         return across <= NM && Math.abs(along) <= len / 2 + 5 * NM; };
-      (data.obstacles || []).filter(o => nearPath(toXZ([o.lat, o.lon])))
-        .forEach(o => { const P = toXZ([o.lat, o.lon]), g = hAt(P[0], P[1]), h = Math.max(10, o.agl / FT), r = Math.max(8, Math.min(14, h / 6));   // drawn fatter than life so it reads at a distance, as ForeFlight does
+      // v1.52 (Wayne, MMTJ: a city's worth of labels): every tower in that area is still drawn, but only the ones that matter
+      // carry a label — within 500 ft of TPA or above it, within 300 ft below a 3° final (half a NM either side of an extended
+      // centerline, out to 5 NM), or the tallest one drawn. The full list stays in the obstacle note under the map.
+      const tpa3 = data.tpaM != null ? data.tpaM : (hAt(A[0], A[1]) + hAt(B[0], B[1])) / 2 + 1000 / FT, tan3 = Math.tan(rad(3));
+      const shown = (data.obstacles || []).filter(o => nearPath(toXZ([o.lat, o.lon]))), tallest = shown.reduce((t, o) => !t || o.msl > t.msl ? o : t, null);
+      const keyObs = o => { if (o === tallest) return true; const P = toXZ([o.lat, o.lon]), top = o.msl / FT; if (tpa3 - top < 500 / FT) return true;
+        return [[A, -1], [B, 1]].some(([T, sgn]) => { const dx = P[0] - T[0], dz = P[1] - T[1], s = sgn * (dx * ux + dz * uz), c = Math.abs(-dx * uz + dz * ux);
+          return s > 0 && s <= 5 * NM && c <= NM / 2 && hAt(T[0], T[1]) + 50 / FT + s * tan3 - top < 300 / FT; }); };
+      shown.forEach(o => { const P = toXZ([o.lat, o.lon]), g = hAt(P[0], P[1]), h = Math.max(10, o.agl / FT), r = Math.max(8, Math.min(14, h / 6));   // drawn fatter than life so it reads at a distance, as ForeFlight does
         const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12, 1, false), new THREE.MeshLambertMaterial({ map: stripes() }));
         m.position.set(P[0], Y(g) + h / 2, P[1]); m.castShadow = true; over.add(m);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 1.05, 1.5, 12), new THREE.MeshBasicMaterial({ color: 0x20242b })); cap.position.set(P[0], Y(g) + h + .75, P[1]); over.add(cap);
-        over.add(label(`${fmt(o.msl)}' MSL (${o.agl}' AGL)`, '#ff8a75', P[0], Y(g) + h + 25, P[1])); });
+        if (keyObs(o)) over.add(label(`${fmt(o.msl)}' MSL (${o.agl}' AGL)`, '#ff8a75', P[0], Y(g) + h + 25, P[1])); });
       if (BLDF) addBuildings();
       if (data.xp){ const g = xpGroup(data.xp); g.scale.y = 1; over.add(g); }
       // sun shadows centered on the ramp (X-Plane tab) or the airstrip middle

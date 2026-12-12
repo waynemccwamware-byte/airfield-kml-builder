@@ -21,3 +21,9 @@ This app runs on the web and needs a connection: its maps, AFAC data, runway loo
 ## X-Plane scenery (X-Plane tab of step 4, from v0.35)
 
 `site/xplane.js` builds an X-Plane 12 custom-scenery zip in the browser: `<ID> <Name>/Earth nav data/apt.dat` (APT.DAT 1200) plus, when objects from X-Plane's library are placed on the ramp, an overlay DSF. No server function or outside service is involved.
+
+## ICAO airports, preview only (v1.50)
+
+Typing an ICAO (or FAA / IATA) code in step 1 opens that airport in a preview-only mode: runways from OurAirports
+via `netlify/functions/apt.js` (any country), ramp and taxiways from OpenStreetMap, pattern, visual approaches, 3-D
+view and Fly the approach. No ForeFlight / Garmin Pilot / X-Plane output. Deep link: `?icao=MMLT[&rwy=16][&view=3d][&embed=1]`.

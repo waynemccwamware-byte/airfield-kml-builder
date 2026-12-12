@@ -665,7 +665,14 @@
       else { pw.push({ t: 0, r: 2300 }); const ta = tAt(p => p.s >= sAb), tb = tAt(p => p.ph === 'base'), tf = tAt(p => p.ph === 'final');
         if (ta != null) pw.push({ t: ta, r: 1700 }); if (tb != null) pw.push({ t: tb, r: 1550 }); if (tf != null) pw.push({ t: tf, r: 1500 }); }
       const tThr = P[iT].t, tTD = P[iTD].t;
-      return { P, T: P[P.length - 1].t, sT, E, name, straight, ev, pw, tThr, tTD, mid: !straight && FP.entry === 'mid' };
+      // v1.46 (Wayne): for the Pilot view's PFD — the legs (for the HSI's course and CDI) and the target altitudes (the
+      // altitude tape's cyan bug): pattern TPA to abeam the threshold, 500 ft AGL to the turn to final, then 50 ft over the
+      // threshold; straight-in the visual approach's 3° path altitudes at 3, 2 and 1 NM (those inside the start), then the threshold
+      const legs = ph.map((name, i) => ({ ph: name, a: pts[i], b: pts[i + 1] }));
+      const tgts = straight ? [3, 2, 1].filter(n => n < +FP.kind).map(n => ({ s: sT - n * NM, ft: (refH + tch + n * NM * TAN3) * FT }))
+        : [{ s: sAb, ft: tpaM * FT }, { s: sTurn, ft: (thrH + 500 / FT) * FT }];
+      tgts.push({ s: sT, ft: (thrH + tch) * FT });
+      return { P, T: P[P.length - 1].t, sT, E, name, straight, ev, pw, tThr, tTD, mid: !straight && FP.entry === 'mid', legs, tgts };
     }
 
     // v1.32 (Wayne): detailed aircraft at real size, nose toward -z, wheels at y = 0, x to the right.
@@ -900,54 +907,26 @@
       g.add(ext, cock); U.ext = ext; U.cock = cock; U.eye = D.cab.eye; U.flapDeg = D.flaps;
       g.userData = U; g.rotation.order = 'YXZ'; return g;
     }
-    // the attitude display: horizon turns with the bank, moves with the pitch; groundspeed and altitude boxes
-    function drawPfd(U, s){
-      const { ctx: x, tex } = U.pfd, W = 256, H = 192, ppd = 4.2;
-      x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); x.translate(W / 2, H / 2); x.rotate(-s.bank); x.translate(0, deg(s.pitch) * ppd);   // right bank: horizon rises to the right; nose up: horizon moves down
-      x.fillStyle = '#2f73d0'; x.fillRect(-400, -600, 800, 600); x.fillStyle = '#8a5a2b'; x.fillRect(-400, 0, 800, 600);
-      x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(-400, 0); x.lineTo(400, 0); x.stroke();
-      x.lineWidth = 1.5; for (let p = -20; p <= 20; p += 5){ if (!p) continue; const w = p % 10 ? 12 : 26; x.beginPath(); x.moveTo(-w, -p * ppd); x.lineTo(w, -p * ppd); x.stroke(); }
-      x.restore();
-      x.fillStyle = '#ffd200'; x.fillRect(W / 2 - 34, H / 2 - 2, 22, 4); x.fillRect(W / 2 + 12, H / 2 - 2, 22, 4); x.fillRect(W / 2 - 3, H / 2 - 3, 6, 6);
-      x.fillStyle = 'rgba(10,14,20,.78)'; x.fillRect(0, H / 2 - 16, 62, 32); x.fillRect(W - 76, H / 2 - 16, 76, 32);
-      x.fillStyle = '#fff'; x.font = 'bold 20px Arial, Helvetica, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center';
-      x.fillText(String(Math.round(s.v / KT)), 31, H / 2 + 1); x.fillText(fmt(r10(s.alt * FT)), W - 38, H / 2 + 1);
-      x.font = '12px Arial, Helvetica, sans-serif'; x.fillText('GS', 31, H / 2 - 26); x.fillText('ALT', W - 38, H / 2 - 26);
-      x.fillText((s.vs > -20 && s.vs < 20 ? 0 : fmt(r10(s.vs))) + ' fpm', W - 38, H / 2 + 28);
-      drawHsi(x, s);
-      tex.needsUpdate = true;
-    }
-
-    // v1.41 (Wayne): a stylized HSI in the lower half of the Pilot view's display: compass card turning with magnetic heading
-    // (WMM-2025 at the airstrip, from the page), the course pointer on the chosen runway's final course, and a deviation bar
-    // off the extended centerline (full scale 1 NM, narrowing to 0.3 NM over the last 2 NM, like GPS approach scaling). Advisory only.
-    function drawHsi(x, s){
-      const y0 = 192, cx = 128, cy = 278, R = 60, mv = data.magVar || 0, n360 = a => ((Math.round(a) % 360) + 360) % 360;
-      const hdg = deg(s.h) - mv, E = F.P.E, crs = deg(Math.atan2(E.d[0], -E.d[1])) - mv;
-      x.save(); x.fillStyle = '#0d1218'; x.fillRect(0, y0, 256, 160); x.strokeStyle = '#2a3440'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, y0 + 1); x.lineTo(256, y0 + 1); x.stroke();
-      x.translate(cx, cy);
-      x.save(); x.rotate(rad(-hdg));   // the card
-      x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      for (let a = 0; a < 360; a += 5){ x.save(); x.rotate(rad(a)); x.lineWidth = a % 10 ? 1 : 1.6; x.beginPath(); x.moveTo(0, -R); x.lineTo(0, -R + (a % 10 ? 5 : 9)); x.stroke();
-        if (a % 30 === 0){ x.font = `bold ${a % 90 ? 11 : 13}px Arial, Helvetica, sans-serif`; x.fillText(a % 90 ? String(a / 10) : 'NESW'[a / 90], 0, -R + 19); } x.restore(); }
-      x.restore();
-      const dev = (() => { const T = E.T, r = [-E.d[1], E.d[0]], xt = (s.x - T[0]) * r[0] + (s.z - T[1]) * r[1], d = Math.max(0, s.toThr);   // + = right of the centerline
-        const fs = (d > 2 * NM ? 1 : .3 + .7 * d / (2 * NM)) * NM; return Math.max(-1, Math.min(1, xt / fs)); })();
-      x.save(); x.rotate(rad(crs - hdg));   // the course pointer and deviation bar
-      x.fillStyle = '#fff'; [-2, -1, 1, 2].forEach(i => { x.beginPath(); x.arc(i * R * .22, 0, 2.6, 0, 2 * Math.PI); x.fill(); });
-      x.strokeStyle = '#d14fd1'; x.fillStyle = '#d14fd1'; x.lineWidth = 4; x.lineCap = 'butt';
-      x.beginPath(); x.moveTo(0, -R + 12); x.lineTo(0, -R * .45); x.moveTo(0, R * .45); x.lineTo(0, R - 6); x.stroke();
-      x.beginPath(); x.moveTo(0, -R + 4); x.lineTo(-7, -R + 15); x.lineTo(7, -R + 15); x.closePath(); x.fill();
-      x.beginPath(); x.moveTo(-dev * R * .44, -R * .42); x.lineTo(-dev * R * .44, R * .42); x.stroke();   // right of course: the bar shows the course to the left
-      x.restore();
-      x.fillStyle = '#ffd200'; x.beginPath(); x.moveTo(0, -9); x.lineTo(2, -2); x.lineTo(9, 1); x.lineTo(9, 3); x.lineTo(2, 2); x.lineTo(1.5, 6); x.lineTo(4, 8); x.lineTo(-4, 8); x.lineTo(-1.5, 6); x.lineTo(-2, 2); x.lineTo(-9, 3); x.lineTo(-9, 1); x.lineTo(-2, -2); x.closePath(); x.fill();
-      x.restore();
-      x.fillStyle = '#fff'; x.beginPath(); x.moveTo(cx, cy - R + 2); x.lineTo(cx - 5, cy - R - 6); x.lineTo(cx + 5, cy - R - 6); x.closePath(); x.fill();   // lubber line
-      x.fillStyle = 'rgba(10,14,20,.9)'; x.fillRect(cx - 24, y0 + 3, 48, 18); x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(cx - 24, y0 + 3, 48, 18);
-      x.fillStyle = '#fff'; x.font = 'bold 14px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n360(hdg) || 360).padStart(3, '0') + '°', cx, y0 + 12.5);
-      x.font = '11px Arial, Helvetica, sans-serif'; x.textAlign = 'left'; x.fillStyle = '#9fb0c2'; x.fillText('CRS', 6, y0 + 12); x.fillStyle = '#d14fd1'; x.font = 'bold 13px Arial, Helvetica, sans-serif'; x.fillText(String(n360(crs) || 360).padStart(3, '0') + '°', 6, y0 + 27);
-      x.textAlign = 'right'; x.font = '11px Arial, Helvetica, sans-serif'; x.fillStyle = '#9fb0c2'; x.fillText('RWY ' + E.id, 250, y0 + 12); x.fillStyle = '#fff'; x.font = 'bold 13px Arial, Helvetica, sans-serif';
-      x.fillText(s.toThr > 30 ? (s.toThr / NM).toFixed(1) + ' NM' : '—', 250, y0 + 27);
+    // v1.46 (Wayne, 12-Dec-2026): the Pilot view is a pseudo-PFD over the 3-D view (shared site/pfd.js, FlySto / G1000
+    // synthetic-vision style) in place of the cockpit and panel. Groundspeed tape (no wind or airspeed is modeled), MSL tape
+    // with the target-altitude bug and VSI, AGL, conformal attitude with the flight path marker, HSI on magnetic heading
+    // (WMM-2025 at the airstrip, from the page) with the course and CDI on the active leg. Advisory only.
+    function drawPfd(s){
+      if (!F.pfd) return;
+      const P = F.P, mv = data.magVar || 0, mag = t => ((t - mv) % 360 + 360) % 360;
+      const phN = s.ph === 'flare' || s.ph === 'rollout' ? 'final' : s.ph, leg = P.legs.find(l => l.ph === phN) || P.legs[P.legs.length - 1];
+      const dx = leg.b[0] - leg.a[0], dz = leg.b[1] - leg.a[1], Ll = Math.hypot(dx, dz) || 1, u = [dx / Ll, dz / Ll];
+      const xt = (s.x - leg.a[0]) * -u[1] + (s.z - leg.a[1]) * u[0];   // + = right of the leg
+      const fin = phN === 'final', fsc = (fin ? (s.toThr > 2 * NM ? 1 : .3 + .7 * Math.max(0, s.toThr) / (2 * NM)) : 1) * NM;
+      const toEnd = Math.max(0, (leg.b[0] - s.x) * u[0] + (leg.b[1] - s.z) * u[1]);
+      const tg = P.tgts.find(t => t.s > s.s + 1);
+      const phase = s.ph === 'entry' && P.mid ? tx('crossing midfield', 'cruce a medio campo') : (PH[s.ph] || s.ph);
+      F.pfdL = F.pfd.draw({ fovDeg: camera.fov, pitchDeg: deg(s.pitch), bankDeg: deg(s.bank), fpaDeg: s.ph === 'rollout' ? null : deg(s.gam || 0),
+        gsKt: s.v / KT, altFt: s.alt * FT, vsFpm: s.vs, tgtAltFt: tg ? r10(tg.ft) : null, aglFt: s.ph === 'rollout' ? 0 : (s.alt - s.gnd) * FT,
+        hdgMag: mag(deg(s.h)), crsMag: mag(deg(Math.atan2(u[0], -u[1]))), dev: Math.max(-1, Math.min(1, xt / fsc)), mode: ['GPS', 'TERM'],
+        wpt: fin ? 'RWY ' + P.E.id : (PH[phN] || phN).toUpperCase(), dist: fin ? (s.toThr > 30 ? (s.toThr / NM).toFixed(1) + ' NM' : '') : (toEnd / NM).toFixed(1) + ' NM',
+        title: `RWY ${P.E.id} · ${P.name} · ${phase}`, bottom: (bar.hidden ? 0 : bar.offsetHeight + 8) + 8, lang: ES ? 'es' : 'en' });
+      fhud.style.bottom = ((bar.hidden ? 0 : bar.offsetHeight + 8) + 8) + 'px';
     }
 
     // v1.27 (Wayne, LCS): only what passes the terrain checks can be flown: straight-ins out to the visual-approach check's
@@ -1023,7 +1002,11 @@
       camera.fov = c === 'pilot' ? 62 : 50; camera.updateProjectionMatrix();
       pit.hidden = true;   // v1.32: the cockpit is now 3-D, part of the aircraft
       camera.near = c === 'pilot' ? .05 : 1; camera.updateProjectionMatrix();
-      if (F.model){ const U = F.model.userData; U.ext.visible = c !== 'pilot'; U.cock.visible = c === 'pilot'; U.blades.visible = c !== 'pilot'; U.disc.material.opacity = c === 'pilot' ? .07 : .16; F.model.scale.setScalar(1); }
+      if (F.model){ const U = F.model.userData; F.model.visible = c !== 'pilot'; U.ext.visible = true; U.cock.visible = false; U.blades.visible = true; U.disc.material.opacity = .16; F.model.scale.setScalar(1); }
+      // v1.46: Pilot = the PFD over the 3-D view (no aircraft, no cockpit); the inset map moves to the lower left
+      if (!F.pfd && window.GGP_PFD) F.pfd = window.GGP_PFD.make(box);
+      if (F.pfd) F.pfd.show(c === 'pilot'); box.classList.toggle('pfd', c === 'pilot'); if (c !== 'pilot') fhud.style.bottom = '';
+      if (F.P) F.P.mw = 0;
       controls.enabled = c !== 'pilot'; controls.minDistance = 12;   // chase and orbit both take drag (rotate) and scroll / pinch (zoom)
       controls.autoRotate = c === 'orbit'; controls.autoRotateSpeed = 3;   // Orbit circles the aircraft by itself, about 20 s a turn (Wayne); a drag still turns it
       F.look = { yaw: 0, pitch: 0 };   // pilot's view: drag to look around; recentered each time Pilot is chosen
@@ -1088,6 +1071,7 @@
       if (!F.on) return; F.on = false; F.play = false; my.flying = false; box.classList.remove('flying'); overlays(); sndOff();
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); F.model = null; }
       bar.hidden = true; fhud.hidden = true; pit.hidden = true; ctl.hidden = false; hud.hidden = false;
+      if (F.pfd) F.pfd.show(false); box.classList.remove('pfd'); fhud.style.bottom = '';
       controls.enabled = true; controls.autoRotate = false; controls.minDistance = 40; camera.fov = 50; camera.near = 1; camera.updateProjectionMatrix(); fly(current);
     }
     // the aircraft's state at time F.t, interpolated between samples
@@ -1113,7 +1097,7 @@
         U.blades.rotation.z += dt * 31;
         const ms = now % 1200; U.strobes.forEach(o => { o.visible = ms < 60 || (ms > 150 && ms < 210); });
         U.land.visible = F.cam !== 'pilot' && (s.toThr <= 3 * NM || (!F.P.straight && s.ph !== 'entry' && s.ph !== 'downwind'));
-        if (F.cam === 'pilot') drawPfd(U, s);
+        if (F.cam === 'pilot') drawPfd(s);
         sndStep(s, dt); }
       tmpE.set(s.pitch, -s.h, -s.bank, 'YXZ'); tmpQ.setFromEuler(tmpE);
       const fwd = V3(0, 0, -1).applyQuaternion(tmpQ), k = F.snap ? 1 : 1 - Math.exp(-dt * 3.5); F.snap = false;
@@ -1127,7 +1111,7 @@
         m.scale.setScalar(Math.max(1, camera.position.distanceTo(p) / 220));
       } else if (F.cam === 'pilot'){
         m.scale.setScalar(1); const eye = V3(...m.userData.eye).applyQuaternion(tmpQ); camera.position.set(s.x + eye.x, s.y + eye.y, s.z + eye.z);
-        tmpE.set(s.pitch - rad(8) + F.look.pitch, -s.h + F.look.yaw, -s.bank, 'YXZ'); camera.quaternion.setFromEuler(tmpE);
+        tmpE.set(s.pitch, -s.h, -s.bank, 'YXZ'); camera.quaternion.setFromEuler(tmpE);   // v1.46: on the aircraft's own axes, so the PFD's horizon and ladder sit on the 3-D horizon
       }
       for (const d of patDash){ const r = Math.max(.7, Math.min(9, camera.position.distanceTo(d.position) * .006)); d.scale.x = d.scale.z = r; }
       const agl = (s.alt - s.gnd) * FT, P = F.P;
@@ -1141,12 +1125,15 @@
     function drawMini(s){
       const P = F.P; if (!P || mini.hidden) return;
       const port = PORTRAIT(); if (!fhudT.classList.contains('min')) P.lastW = fhudT.offsetWidth;
-      const dpr = Math.min(2, window.devicePixelRatio || 1), w = port ? Math.round(Math.min(130, box.clientWidth * .3)) : Math.max(120, P.lastW || 0);
+      const pfdOn = box.classList.contains('pfd'), L = F.pfdL;
+      if (pfdOn && (!L || L.miniRoom < 64 || L.miniMaxW < 80)){ mini.style.visibility = 'hidden'; return; }   // v1.46: no room beside the PFD (short screens)
+      mini.style.visibility = '';
+      const dpr = Math.min(2, window.devicePixelRatio || 1), w = pfdOn ? Math.round(Math.min(150, L.miniMaxW, L.miniRoom * 1.3)) : port ? Math.round(Math.min(130, box.clientWidth * .3)) : Math.max(120, P.lastW || 0);
       if (!P.mb){ let x0 = 1e12, x1 = -1e12, z0 = 1e12, z1 = -1e12; const add = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
         P.P.forEach(p => add(p.x, p.z)); add(A[0], A[1]); add(B[0], B[1]); P.mb = { x0, x1, z0, z1 }; }
       const b = P.mb, dx = Math.max(200, b.x1 - b.x0), dz = Math.max(200, b.z1 - b.z0);
-      const h = port ? w : Math.round(Math.min(w * 1.0, Math.max(w * .55, w * dz / dx), box.clientHeight * .32));
-      if (P.mw !== w || P.mh !== h || P.md !== dpr){ P.mw = w; P.mh = h; P.md = dpr; mini.width = w * dpr; mini.height = h * dpr; mini.style.height = h + 'px'; mini.style.width = port ? w + 'px' : ''; P.bg = null; }
+      const h = pfdOn ? Math.round(Math.min(w * .9, L.miniRoom)) : port ? w : Math.round(Math.min(w * 1.0, Math.max(w * .55, w * dz / dx), box.clientHeight * .32));
+      if (P.mw !== w || P.mh !== h || P.md !== dpr){ P.mw = w; P.mh = h; P.md = dpr; mini.width = w * dpr; mini.height = h * dpr; mini.style.height = h + 'px'; mini.style.width = port || pfdOn ? w + 'px' : ''; P.bg = null; }
       const pad = 16, k = Math.min((w - 2 * pad) / dx, (h - 2 * pad) / dz), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
       const X = x => w / 2 + (x - cx) * k, Z = z => h / 2 + (z - cz) * k, hue = P.straight ? '#ffb000' : '#33d1ff';
       if (!P.bg){   // the parts that don't move, drawn once per size
@@ -1172,7 +1159,7 @@
       c.fillStyle = '#ffd200'; c.strokeStyle = 'rgba(0,0,0,.85)'; c.lineWidth = 1.2; c.stroke(); c.fill(); c.restore();
     }
     { let drag = null; const el = renderer.domElement;
-      el.addEventListener('pointerdown', e => { if (F.on && F.cam === 'pilot'){ drag = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); } });
+      el.addEventListener('pointerdown', e => { if (F.on && F.cam === 'pilot' && !F.pfd){ drag = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); } });
       el.addEventListener('pointermove', e => { if (!drag) return; const k = rad(camera.fov) / el.clientHeight;
         F.look.yaw = Math.max(-Math.PI, Math.min(Math.PI, F.look.yaw + (e.clientX - drag.x) * k)); F.look.pitch = Math.max(rad(-60), Math.min(rad(45), F.look.pitch + (e.clientY - drag.y) * k));
         drag = { x: e.clientX, y: e.clientY }; });

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.46 (12-Dec-2026): Fly the approach Pilot view is a FlySto / G1000-style pseudo-PFD over the 3-D view (shared site/pfd.js v1.0) in place of the cockpit and panel: groundspeed tape (no V-speed bands: no airspeed is modeled), MSL tape with cyan target-altitude bug and VSI, AGL and G, conformal attitude (camera on the aircraft's axes) with roll scale and green flight path marker, HSI on magnetic heading with course and CDI on the active leg (GPS TERM); aircraft model kept in Chase and Orbit; inset map at the lower left (hidden when there's no room) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.45 (12-Dec-2026): Fly the approach readout and inset map fold separately on a tap (Readout / Map tabs, remembered), and on a phone held upright they are two boxes side by side so the aircraft stays in view (from Fly the Route v0.91–v0.93). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.44 (12-Dec-2026): aircraft from Fly the Route v1.05–v1.06 (Wayne): high wing redrawn from the Cessna 182 Owner's Manual Principal Dimensions drawing; glass window panes on both models; light glows built without a canvas (iOS Safari's anti-fingerprinting noise showed as coloured speckles). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.43 (10-Dec-2026): 3-D view lighter on phones, from Fly the Route v0.87 (iPhone Safari ran out of memory there): imagery mosaics at most 2,048 px a side on phones, tile images not kept once drawn, mosaic canvases emptied once on the GPU, WebGL context released when the view closes (Wayne). -->
@@ -348,6 +349,10 @@
   @media (pointer:coarse) and (max-height:520px){   /* phone on its side: a third smaller */
     .map3d .v3-fhud{ font-size:9.5px; line-height:1.4; padding:4px 7px; }
   }
+  /* v1.46 (Wayne): Pilot view = pseudo-PFD (site/pfd.js) over the 3-D view; the readout text gives way to it and the inset map sits at the lower left */
+  .map3d.pfd .v3-fhud{ left:8px !important; right:auto !important; top:auto !important; max-width:none !important; display:block !important; background:none !important; padding:0 !important; }
+  .map3d.pfd .v3-fhud .v3-fh-t, .map3d.pfd .v3-north{ display:none !important; }
+  .map3d.pfd .v3-fhud .v3-mini{ margin:0 !important; border:1px solid #3a4454; background:rgba(8,10,14,.8) !important; }
   .v3-fhud b{ color:#33d1ff; font-weight:600; } .v3-fhud .low{ color:#ffb000; } .v3-fhud .bad{ color:#ff5a4a; font-weight:700; }
   /* pilot's view: a glare shield, and the wing at the bottom (low wing) or top (high wing) corners */
   .v3-pit{ position:absolute; inset:0; z-index:1; pointer-events:none; }
@@ -730,7 +735,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.45</span>
+    <span class="ver mono">v1.46</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -2591,7 +2596,8 @@ ${visNearHtml(e)}
     $('map').hidden = in3d; $('map3d').hidden = !in3d; $('btnPick').hidden = in3d;
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
-      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.40'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+      try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.0'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.46'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

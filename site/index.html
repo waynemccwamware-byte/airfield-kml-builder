@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.49 (12-Dec-2026): CDN fallback: if jsDelivr drops the request, Leaflet (script and stylesheet) and three.js load from cdnjs, then unpkg (same versions) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.48 (12-Dec-2026): Fly the approach gets Auto playback (the default on every Fly, not remembered), as in Fly the Route: 4× on the straight legs, easing to 1× about 8 s before each turn (found from the bank) until the wings are level, and 1× from 0.25 NM final through the flare and the whole rollout (no trims); the clock shows the current speed; speed and view buttons as segmented controls, as in Fly the Route (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.47 (12-Dec-2026): Pilot view PFD subdued so the terrain stays the focus (shared site/pfd.js v1.1): scales drawn see-through and lighter, tapes and boxes more transparent, only live readouts full white; title line sits below the advisory banner (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.46 (12-Dec-2026): Fly the approach Pilot view is a FlySto / G1000-style pseudo-PFD over the 3-D view (shared site/pfd.js v1.0) in place of the cockpit and panel: groundspeed tape (no V-speed bands: no airspeed is modeled), MSL tape with cyan target-altitude bug and VSI, AGL and G, conformal attitude (camera on the aircraft's axes) with roll scale and green flight path marker, HSI on magnetic heading with course and CDI on the active leg (GPS TERM); aircraft model kept in Chase and Orbit; inset map at the lower left (hidden when there's no room) (Wayne). -->
@@ -52,12 +53,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Leaflet 1.9.4 (pinned, jsDelivr) for the preview map, App Conventions §7 -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=function(){this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'};this.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css'">
 <script>
   // v1.20: embed mode (Planning Emergency Airstrips' Preview pop-up): set before the page draws
   (function(){ try { var q = new URLSearchParams(location.search); if (q.get('embed') === '1'){ var h = document.documentElement; h.classList.add('embed'); h.setAttribute('data-ggp-noswipe', ''); } } catch (e) {} })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- CDN fallback (12-Dec-2026): jsDelivr now and then drops a request; then Leaflet comes from cdnjs, then unpkg (same 1.9.4 files) -->
+<script>window.L || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>');</script>
+<script>window.L || document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');</script>
 <!-- NOAA World Magnetic Model WMM-2025 via geomagnetism 0.2.0 (Apache-2.0), bundled: vendor/wmm.js (v0.18) -->
 <script src="vendor/wmm.js"></script>
 <script src="xplane.js"></script>
@@ -743,7 +747,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.48</span>
+    <span class="ver mono">v1.49</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>

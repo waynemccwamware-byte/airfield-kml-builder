@@ -23,17 +23,19 @@
 (function(){
   const NM = 1852, FT = 3.28084, R = 6371008.8;
   const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
-  const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';
-  const ORBIT_URL = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js';
+  // CDN fallback (12-Dec-2026, Wayne saw "could not load three.min.js"): jsDelivr now and then drops a request; try cdnjs, then unpkg (same r128 files)
+  const THREE_URLS = ['https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'https://unpkg.com/three@0.128.0/build/three.min.js'];
+  const ORBIT_URLS = ['https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js', 'https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js'];
   const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
   const fmt = n => Math.round(n).toLocaleString('en-US'), r10 = n => Math.round(n / 10) * 10;
   // rings: half-width (m), mesh points per side, terrain zoom, imagery zoom (null = the airfield's own depth, max 18), lift (m)
   const RINGS = [{ half: 20 * NM, N: 321, tz: 12, iz: 12, lift: 0 }, { half: 3900, N: 261, tz: 13, iz: 15, lift: 0.6 }, { half: 580, N: 233, tz: 14, iz: null, lift: 1.2 }];
   let S = null;   // the live scene
 
-  const loadScript = src => new Promise((ok, bad) => { if ([...document.scripts].some(s => s.src === src)) return ok();
+  const loadScript = src => new Promise((ok, bad) => { const old = [...document.scripts].find(s => s.src === src); if (old) old.remove();   // a failed tag left behind used to make a retry 'succeed' without loading
     const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('could not load ' + src)); document.head.appendChild(s); });
-  async function libs(){ if (!window.THREE) await loadScript(THREE_URL); if (!THREE.OrbitControls) await loadScript(ORBIT_URL); }
+  const loadAny = async urls => { let err; for (const u of urls){ try { await loadScript(u); return; } catch (e){ err = e; } } throw err; };
+  async function libs(){ if (!window.THREE) await loadAny(THREE_URLS); if (!THREE.OrbitControls) await loadAny(ORBIT_URLS); }
   const merc = (lat, lon, z) => { const n = 2 ** z, s = Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))); return [(lon + 180) / 360 * n, (1 - s / Math.PI) / 2 * n]; };
 
   // tile caches for the page (a promise per tile)

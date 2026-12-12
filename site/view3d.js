@@ -528,7 +528,7 @@
     const FP = { rw: 0, kind: 'L', entry: '45', ac: 'low', gs: 100 };
     try { Object.assign(FP, JSON.parse(localStorage.getItem('mxFly') || '{}')); } catch (e){}
     const saveFP = () => { try { localStorage.setItem('mxFly', JSON.stringify(FP)); } catch (e){} };
-    const F = { look: { yaw: 0, pitch: 0 }, on: false, play: false, t: 0, rate: 1, cam: 'chase', P: null, last: 0, model: null, prev: null, drag: false };
+    const F = { look: { yaw: 0, pitch: 0 }, on: false, play: false, t: 0, rate: 1, sel: 0, auto: null, cam: 'chase', P: null, last: 0, model: null, prev: null, drag: false };
     const panel = document.createElement('div'); panel.className = 'v3-fp'; panel.hidden = true; box.appendChild(panel);
     const bar = document.createElement('div'); bar.className = 'v3-fbar'; bar.hidden = true; bar.setAttribute('data-ggp-fab-avoid', ''); box.appendChild(bar);   // the Feedback button lifts clear of it
     const fhud = document.createElement('div'); fhud.className = 'v3-fhud'; fhud.hidden = true; box.appendChild(fhud);
@@ -974,19 +974,33 @@
       if (b.dataset.go){ panel.hidden = true; if (b.dataset.go === '1') flyStart(); return; }
       const k = b.dataset.k, v = b.dataset.val; FP[k] = k === 'rw' || k === 'gs' ? +v : v; saveFP(); panel.innerHTML = panelHtml(); });
 
+    // v1.48 (Wayne, 12-Dec-2026): Auto playback, as in Fly the Route: 4× on the straight legs; eases to 1× about 8 s (flight time)
+    // before each turn rolls in and stays 1× until the wings are level; 1× from 0.25 NM final through the flare and the whole
+    // rollout (no trims here). Turns are found from the bank in the flight itself, so the 45° entry, the midfield crossing and the
+    // straight-ins all work alike. Auto is chosen afresh on every Fly (not remembered).
+    function autoPlan(FL){
+      const P = FL.P, turns = []; let cur = null;
+      P.forEach(p => { const inT = Math.abs(p.bank || 0) > rad(3) && p.ph !== 'flare' && p.ph !== 'rollout';
+        if (inT && !cur) cur = { t0: p.t, t1: p.t }; else if (inT) cur.t1 = p.t; else if (cur){ turns.push(cur); cur = null; } });
+      if (cur) turns.push(cur);
+      const tSlow = (P.find(p => p.ph === 'flare' || p.ph === 'rollout' || (p.ph === 'final' && p.toThr <= .25 * NM)) || P[P.length - 1]).t;
+      return { turns, tSlow };
+    }
+    const autoRate = t => { const A = F.auto; if (!A) return 1; if (t >= A.tSlow) return 1;
+      return A.turns.some(q => t >= q.t0 - 8 && t <= q.t1 + .5) ? 1 : 4; };
     function barHtml(){
       const b = (k, v, t) => `<button type="button" data-${k}="${v}" aria-pressed="${String(F[k]) === String(v)}">${t}</button>`;
       return `<div class="v3-grp"><button type="button" class="pp" data-pp="1">${F.play ? '❚❚' : '▶'}</button></div>
         <input type="range" min="0" max="1000" step="1" value="0" aria-label="${tx('Position along the approach', 'Posición en la aproximación')}"><span class="v3-ft">0:00</span>
-        <div class="v3-grp">${b('rate', 1, '1×')}${b('rate', 2, '2×')}${b('rate', 4, '4×')}</div>
+        <div class="v3-grp rates">${b('sel', 0, 'Auto')}${b('sel', 1, '1×')}${b('sel', 2, '2×')}${b('sel', 4, '4×')}</div>
         <div class="v3-grp"><button type="button" class="snd" data-snd="1" aria-pressed="${SND.on}" aria-label="${SND.on ? tx('Engine sound on: tap to mute', 'Sonido del motor encendido: toca para silenciar') : tx('Engine sound muted: tap to turn on', 'Sonido del motor silenciado: toca para encender')}" title="${SND.on ? tx('Mute engine sound', 'Silenciar el motor') : tx('Turn on engine sound', 'Encender el sonido del motor')}">${SPK(SND.on)}</button></div>
-        <div class="v3-grp">${b('cam', 'chase', tx('Chase', 'Seguir'))}${b('cam', 'orbit', tx('Orbit', 'Orbitar'))}${b('cam', 'pilot', tx('Pilot', 'Piloto'))}</div>
+        <div class="v3-grp cams">${b('cam', 'chase', tx('Chase', 'Seguir'))}${b('cam', 'orbit', tx('Orbit', 'Orbitar'))}${b('cam', 'pilot', tx('Pilot', 'Piloto'))}</div>
         <div class="v3-grp"><button type="button" data-redo="1">${tx('Change', 'Cambiar')}</button><button type="button" data-end="1">${tx('End', 'Terminar')}</button></div>`;
     }
     bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.pp){ if (!F.play && F.t >= F.P.T) F.t = 0; F.play = !F.play; sndInit(); }
       else if (b.dataset.snd){ SND.on = !SND.on; try { localStorage.setItem('mxFlySnd', SND.on ? 'on' : 'off'); } catch (e){} sndInit(); }
-      else if (b.dataset.rate) F.rate = +b.dataset.rate;
+      else if (b.dataset.sel != null) F.sel = +b.dataset.sel;
       else if (b.dataset.cam) setCam(b.dataset.cam);
       else if (b.dataset.end){ flyEnd(); return; }
       else if (b.dataset.redo){ openPanel(); return; }
@@ -994,7 +1008,7 @@
     bar.addEventListener('input', e => { if (e.target.type === 'range'){ F.t = +e.target.value / 1000 * F.P.T; F.drag = true; } });
     bar.addEventListener('change', e => { if (e.target.type === 'range') F.drag = false; });
     const syncBar = () => { const r = bar.querySelector('input[type=range]'); if (r && !F.drag) r.value = Math.round(F.t / F.P.T * 1000);
-      const s = bar.querySelector('.v3-ft'); if (s) s.textContent = `${fmtT(F.t)} / ${fmtT(F.P.T)}`;
+      const s = bar.querySelector('.v3-ft'); if (s) s.textContent = `${fmtT(F.t)} / ${fmtT(F.P.T)}` + (F.sel ? '' : ' · ' + Math.round(F.rate || 1) + '×');
       const pp = bar.querySelector('.pp'); if (pp) pp.textContent = F.play ? '❚❚' : '▶'; };
 
     function setCam(c){
@@ -1061,7 +1075,7 @@
     const SPK = on => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" stroke="none"/>${on ? '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="M16 9l5 6M21 9l-5 6"/>'}</svg>`;
 
     function flyStart(){
-      F.P = buildFlight(); F.t = 0; F.play = true; F.on = true; F.rate = F.rate || 1; SND.g = 0; sndInit();
+      F.P = buildFlight(); F.auto = autoPlan(F.P); F.t = 0; F.play = true; F.on = true; F.sel = 0; F.rate = 1; SND.g = 0; sndInit();
       if (F.model){ scene.remove(F.model); F.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
       F.model = aircraft(FP.ac); scene.add(F.model);
       ctl.hidden = true; hud.hidden = true; bar.hidden = false; fhud.hidden = false; bar.innerHTML = barHtml();
@@ -1084,6 +1098,7 @@
     const tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ'), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
     function flyStep(now){
       const dt = Math.min(.1, (now - F.last) / 1000); F.last = now;
+      { const tgt = F.sel || autoRate(F.t); if (F.drag || !F.rate) F.rate = tgt; else F.rate += (tgt - F.rate) * (1 - Math.exp(-dt / .45)); }   // v1.48: eases between speeds
       if (F.play && !F.drag){ F.t += dt * F.rate; if (F.t >= F.P.T){ F.t = F.P.T; F.play = false; } }
       const s = state(), m = F.model;
       m.position.set(s.x, s.y, s.z); m.rotation.set(s.pitch, -s.h, -s.bank);

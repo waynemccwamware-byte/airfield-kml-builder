@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.48 (12-Dec-2026): Fly the approach gets Auto playback (the default on every Fly, not remembered), as in Fly the Route: 4× on the straight legs, easing to 1× about 8 s before each turn (found from the bank) until the wings are level, and 1× from 0.25 NM final through the flare and the whole rollout (no trims); the clock shows the current speed; speed and view buttons as segmented controls, as in Fly the Route (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.47 (12-Dec-2026): Pilot view PFD subdued so the terrain stays the focus (shared site/pfd.js v1.1): scales drawn see-through and lighter, tapes and boxes more transparent, only live readouts full white; title line sits below the advisory banner (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.46 (12-Dec-2026): Fly the approach Pilot view is a FlySto / G1000-style pseudo-PFD over the 3-D view (shared site/pfd.js v1.0) in place of the cockpit and panel: groundspeed tape (no V-speed bands: no airspeed is modeled), MSL tape with cyan target-altitude bug and VSI, AGL and G, conformal attitude (camera on the aircraft's axes) with roll scale and green flight path marker, HSI on magnetic heading with course and CDI on the active leg (GPS TERM); aircraft model kept in Chase and Orbit; inset map at the lower left (hidden when there's no room) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.45 (12-Dec-2026): Fly the approach readout and inset map fold separately on a tap (Readout / Map tabs, remembered), and on a phone held upright they are two boxes side by side so the aircraft stays in view (from Fly the Route v0.91–v0.93). -->
@@ -327,6 +328,12 @@
   .v3-fp button.go{ color:#1a1200; background:#ffb000; border-color:#ffb000; min-width:90px; }
   .v3-fbar{ position:absolute; left:8px; right:8px; bottom:8px; z-index:3; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px; border-radius:10px; background:rgba(10,12,16,.6); }
   .v3-fbar .v3-grp{ gap:4px; }
+  /* v1.48 (Wayne): speed and view as segmented controls, as in Fly the Route */
+  .v3-fbar .v3-grp.rates, .v3-fbar .v3-grp.cams{ gap:0; flex-wrap:nowrap; }
+  .v3-fbar .v3-grp.rates button, .v3-fbar .v3-grp.cams button{ border-radius:0; margin-left:-1px; }
+  .v3-fbar .v3-grp.rates button:first-child, .v3-fbar .v3-grp.cams button:first-child{ border-radius:8px 0 0 8px; margin-left:0; }
+  .v3-fbar .v3-grp.rates button:last-child, .v3-fbar .v3-grp.cams button:last-child{ border-radius:0 8px 8px 0; }
+  .v3-fbar .v3-grp button[aria-pressed=true]{ position:relative; z-index:1; }
   .v3-fbar button.snd{ display:inline-flex; align-items:center; justify-content:center; padding:0 9px; }
   .v3-fbar input[type=range]{ flex:1 1 140px; min-width:120px; accent-color:#33d1ff; }
   .v3-fbar .pp{ min-width:44px; color:#ffb000; }
@@ -736,7 +743,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.47</span>
+    <span class="ver mono">v1.48</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>

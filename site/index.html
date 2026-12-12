@@ -1,4 +1,9 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.54 (12-Dec-2026): an ICAO airport's Runway buttons sit in the button row right of Fly the approach, wrapping below when there's no room (Wayne). -->
+<!-- Mexican Airstrips for your EFB and Sim v1.53 (12-Dec-2026, via Netlify preview; Wayne, KAVX): the 3-D runway profile is a ~250 m rolling average of the terrain model (not v1.52's straight line), so a crown or dip the model holds survives, and is pinned to both published runway-end elevations where the source gives them (OurAirports, ICAO airports); painted threshold stripes on paved runways (FAA AC 150/5340-1 / AIM 2-3-3 sizes and counts by width) and the runway number at every threshold, with L/C/R between the number and the threshold; floating number tags kept. -->
+<!-- Mexican Airstrips for your EFB and Sim v1.52 (12-Dec-2026, via Netlify preview; Wayne, MMLT / MMTJ): (1) ICAO runways take OpenStreetMap's ends (traced from imagery) where OSM has the same runway, OurAirports keeping numbers, width, surface and displaced thresholds; step 3 says how far the ends moved. (2) 3-D view (view3d.js): the terrain model is graded under every runway (a straight line fitted along the centerline, 30 m either side and 60 m past the ends, blended back over 120 m), for AFAC airstrips too; Fly the approach touches down on it; the page's terrain checks still use the raw model. (3) 3-D obstacles: every tower near the pattern and finals is still drawn, but only the ones that matter are labeled (within 500 ft of TPA or above, within 300 ft below a 3° final inside 0.5 NM of an extended centerline to 5 NM, or the tallest drawn). -->
+<!-- Mexican Airstrips for your EFB and Sim v1.51 (12-Dec-2026, via Netlify preview): searching by name also finds ICAO airports (apt.js ?q=: OurAirports airports with an ICAO code, any country, larger first, Mexico's listed first), shown at the top of the results, e.g. "Loreto" → MMLT (Wayne). -->
+<!-- Mexican Airstrips for your EFB and Sim v1.50 (12-Dec-2026, via Netlify preview): ICAO airports, preview-only (Wayne): type an ICAO (or FAA / IATA) code in step 1, any country, and the airport opens with its runways from OurAirports (netlify/functions/apt.js; ends, widths, surfaces; closed runways and helipads left out), ramp and taxiways from OpenStreetMap, the traffic pattern (app defaults, TPA 1,000 ft above the airport elevation) and visual approaches with the same terrain checks, the 3-D view and Fly the approach. No ForeFlight, Garmin Pilot or X-Plane output (they already have ICAO airports): those tabs, Edit runway ends, the airfield box and How this works are hidden. Two or more runways: Runway buttons under the map pick the one the pattern, visual approaches and Fly the approach use. Displaced thresholds are listed but not modeled. Obstacles: the FAA file is Mexico-only, so outside Mexico the note says none are loaded. Deep link ?icao=MMLT[&rwy=16][&view=3d][&embed=1] for Planning Emergency Airstrips v0.33's Preview; the last ICAO airport is remembered like an airstrip. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.49 (12-Dec-2026): CDN fallback: if jsDelivr drops the request, Leaflet (script and stylesheet) and three.js load from cdnjs, then unpkg (same versions) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.48 (12-Dec-2026): Fly the approach gets Auto playback (the default on every Fly, not remembered), as in Fly the Route: 4× on the straight legs, easing to 1× about 8 s before each turn (found from the bank) until the wings are level, and 1× from 0.25 NM final through the flare and the whole rollout (no trims); the clock shows the current speed; speed and view buttons as segmented controls, as in Fly the Route (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.47 (12-Dec-2026): Pilot view PFD subdued so the terrain stays the focus (shared site/pfd.js v1.1): scales drawn see-through and lighter, tapes and boxes more transparent, only live readouts full white; title line sits below the advisory banner (Wayne). -->
@@ -724,6 +729,23 @@
 <!-- GGP-FOOTER-CSS END -->
 <style>/* 02-Dec-2026: same 12 px side margin in every app (title 16 px from the edge on a phone) */
 html body{ padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(12px, env(safe-area-inset-right)); }
+/* v1.50: ICAO airports — preview and Fly the approach only (no ForeFlight / Garmin Pilot / X-Plane output) */
+.icao-only{ display:none; }
+html.icao .icao-only{ display:block; }
+html.icao .afac-only, html:not(.icao) .embed-note.icao-only, html:not(.embed) .embed-note.icao-only, html.embed #stepOut p.hint.icao-only{ display:none !important; }
+html.icao #stepOut .seg, html.icao #paneXP, html.icao #paneEFB > .actions, html.icao #paneEFB > .dl-links, html.icao #paneEFB > .ins, html.icao #paneEFB > .bfy,
+html.icao #efbManual, html.icao #btnPick, html.icao #btnResetEnds, html.icao #editHint, html.icao #undoLine, html.icao #manual, html.icao #stepFF,
+html.icao #stepRec .lang, html.icao #lnkRobrc{ display:none !important; }
+.results li.icao-go{ cursor:pointer; }
+.results li.icao-go .des{ color:#7fd6ee; }
+.rwy-sel{ display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0; }
+.rwy-sel[hidden]{ display:none; }
+.rwy-sel .rs-l{ font-size:12.5px; color:var(--text-muted); }
+.rwy-sel .rs-seg{ display:inline-flex; flex-wrap:wrap; border:1px solid var(--bezel-hi); border-radius:6px; overflow:hidden; }
+.rwy-sel button{ background:var(--bg-deep); color:var(--text-muted); border:0; padding:5px 11px; font:500 12.5px 'IBM Plex Mono', monospace; cursor:pointer; }
+.rwy-sel button + button{ border-left:1px solid var(--bezel-hi); }
+.rwy-sel button.on{ background:rgba(127,214,238,0.14); color:#7fd6ee; box-shadow:inset 0 -2px 0 #7fd6ee; }
+.rwy-lbl.dim{ color:#d8d2c4; font-size:12px; opacity:.85; }
 /* v1.20: embed mode — only the preview map, its legend and the 3-D / 2-D button (Planning Emergency Airstrips' Preview pop-up) */
 .embed-note{ display:none; }
 html.embed body{ padding:6px 8px !important; }
@@ -747,7 +769,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.49</span>
+    <span class="ver mono">v1.54</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -760,7 +782,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
       <div class="step-num">1</div>
       <div class="step-body">
         <h2 data-es="Busca el aeródromo">Find the airfield</h2>
-        <p class="hint" data-es="Busca en la lista de aeródromos de la AFAC por designador (SBY o XSBY), código de OurAirports (MX-0007), nombre, otro nombre (Laguna San Ignacio) o municipio. Es la lista oficial que <a href=&quot;https://airports.robrc.net/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>airports.robrc.net</a> pone en el mapa para todo México; ese sitio nos mostró el camino a estos datos y vale mucho la pena visitarlo.">Search AFAC's aerodrome list by designator (SBY or XSBY), OurAirports code (MX-0007), name, other name (Laguna San Ignacio) or municipality. It's the official list <a href="https://airports.robrc.net/" target="_blank" rel="noopener">airports.robrc.net</a> maps for all of Mexico; that site showed us the way to this data and is well worth a visit.</p>
+        <p class="hint" data-es="Busca en la lista de aeródromos de la AFAC por designador (SBY o XSBY), código de OurAirports (MX-0007), nombre, otro nombre (Laguna San Ignacio) o municipio, o escribe un aeropuerto OACI (MMLT, KSBA) para su vista previa y Volar la aproximación. Es la lista oficial que <a href=&quot;https://airports.robrc.net/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>airports.robrc.net</a> pone en el mapa para todo México; ese sitio nos mostró el camino a estos datos y vale mucho la pena visitarlo.">Search AFAC's aerodrome list by designator (SBY or XSBY), OurAirports code (MX-0007), name, other name (Laguna San Ignacio) or municipality, or type an ICAO airport (MMLT, KSBA) for its preview and Fly the approach. It's the official list <a href="https://airports.robrc.net/" target="_blank" rel="noopener">airports.robrc.net</a> maps for all of Mexico; that site showed us the way to this data and is well worth a visit.</p>
         <div class="q-row"><input class="fld wide" id="q" type="search" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SBY or XSBY, Scorpion Bay, Comondú…" aria-label="Search AFAC aerodromes" data-es-aria-label="Buscar aeródromos de la AFAC" data-es-placeholder="SBY o XSBY, Scorpion Bay, Comondú…"><button class="btn primary" id="nearBtn" type="button" hidden title="Other airstrips around this one on a map, with distance and bearing" data-es-title="Otras pistas alrededor de esta en un mapa, con distancia y rumbo" data-es="Pistas cercanas">Nearby airstrips</button></div>
         <ul class="results" id="results" role="listbox" aria-label="Matching aerodromes"></ul>
         <div class="meta1"><span class="status" id="listStatus" role="status" aria-live="polite" data-es="Cargando la lista de la AFAC…">Loading AFAC list…</span><span class="hint" data-es="¿Hiciste aquí un zip de escenario de X-Plane? <button class=&quot;linkbtn&quot; id=&quot;xpOpen1&quot; type=&quot;button&quot;>Ábrelo para seguir editando</button>">X-Plane scenery zip made here? <button class="linkbtn" id="xpOpen1" type="button">Open it to keep editing</button></span></div>
@@ -832,11 +854,13 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     <section class="step" id="stepOut" hidden>
       <div class="step-num">4</div>
       <div class="step-body">
-        <h2 data-es="Vista previa; luego mándalo a tu EFB o simulador">Preview, then send to your EFB or sim</h2>
-        <p class="embed-note" data-es="<b>Solo orientativo</b> · para conciencia situacional · no apto para navegación. Pista, circuito y aproximaciones visuales calculados con datos de la AFAC, OpenStreetMap y un modelo de terreno."><b>Advisory only</b> · for situational awareness · not for navigation. Runway, pattern and visual approaches worked out from AFAC, OpenStreetMap and a terrain model.</p>
+        <h2><span class="afac-only" data-es="Vista previa; luego mándalo a tu EFB o simulador">Preview, then send to your EFB or sim</span><span class="icao-only" data-es="Vista previa y Volar la aproximación">Preview and Fly the approach</span></h2>
+        <p class="hint icao-only" data-es="Aeropuerto OACI: solo vista previa (ForeFlight, Garmin Pilot y X-Plane ya lo tienen). El circuito usa los valores de esta app; en un aeropuerto controlado vuela el circuito que asigne el ATC o el publicado.">ICAO airport: preview only (ForeFlight, Garmin Pilot and X-Plane already have it). The pattern uses this app's defaults; at a controlled airport, fly the circuit ATC assigns or the published one.</p>
+        <p class="embed-note afac-only" data-es="<b>Solo orientativo</b> · para conciencia situacional · no apto para navegación. Pista, circuito y aproximaciones visuales calculados con datos de la AFAC, OpenStreetMap y un modelo de terreno."><b>Advisory only</b> · for situational awareness · not for navigation. Runway, pattern and visual approaches worked out from AFAC, OpenStreetMap and a terrain model.</p>
+        <p class="embed-note icao-only" data-es="<b>Solo orientativo</b> · para conciencia situacional · no apto para navegación. Pistas de OurAirports; circuito con los valores de esta app (en un aeropuerto controlado, sigue al ATC y el circuito publicado); aproximaciones visuales con un modelo de terreno."><b>Advisory only</b> · for situational awareness · not for navigation. Runways from OurAirports; pattern to this app's defaults (at a controlled airport, follow ATC and the published circuit); visual approaches from a terrain model.</p>
         <div class="map" id="map" role="region" aria-label="Preview map of the airfield KML" data-es-aria-label="Mapa de vista previa del KML del aeródromo"></div>
         <div class="map3d" id="map3d" hidden role="region" aria-label="3-D view of the airstrip"></div>
-        <div class="actions"><button class="btn primary" id="btn3d" type="button" data-es="Vista 3-D">3-D view</button><button class="btn primary" id="btnFly" type="button" data-es="Volar la aproximación">Fly the approach</button><button class="btn" id="btnPick" type="button" data-es="Editar extremos de pista">Edit runway ends</button><button class="btn" id="btnResetEnds" type="button" hidden data-es="Restablecer extremos">Reset runway ends</button></div>
+        <div class="actions"><button class="btn primary" id="btn3d" type="button" data-es="Vista 3-D">3-D view</button><button class="btn primary" id="btnFly" type="button" data-es="Volar la aproximación">Fly the approach</button><button class="btn" id="btnPick" type="button" data-es="Editar extremos de pista">Edit runway ends</button><button class="btn" id="btnResetEnds" type="button" hidden data-es="Restablecer extremos">Reset runway ends</button><div class="rwy-sel" id="rwySel" hidden></div><!-- v1.50: ICAO airports with two or more runways; v1.54 in the button row, right of Fly the approach (Wayne) --></div>
         <p class="hint" id="editHint" hidden data-es="Arrastra un extremo para ajustarlo, o toca el mapa dos veces para colocar ambos extremos de nuevo. Toca Listo al terminar.">Drag an end to adjust it, or tap the map twice to place both ends fresh. Tap Done when finished.</p>
         <p class="status" id="undoLine" hidden></p>
         <div class="legend" id="legend"></div>
@@ -955,6 +979,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         <h2 data-es="Datos y agradecimientos">Data and thanks</h2>
         <ul class="credits">
           <li data-es="<b>AFAC</b> (Agencia Federal de Aviación Civil), lista &quot;Aeródromos y helipuertos&quot; en gob.mx: <span id=&quot;afacEdition&quot;>cargando edición…</span>"><b>AFAC</b> (Agencia Federal de Aviación Civil), "Aeródromos y helipuertos" list on gob.mx: <span id="afacEdition">edition loading…</span></li>
+          <li data-es="<b>Aeropuertos OACI</b> (solo vista previa): aeropuerto y extremos de pista de <a href=&quot;https://ourairports.com/data/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>OurAirports</a> (dominio público), cualquier país."><b>ICAO airports</b> (preview only): airport and runway ends from <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a> (public domain), any country.</li>
           <li data-es="Revisión <b>OACI</b>: la lista oficial de aeropuertos de México, &quot;Sistema Aeroportuario Mexicano&quot; (<a href=&quot;https://www.gob.mx/cms/uploads/attachment/file/984099/sistema-aeroportuario-mexicano-14-marzo-2025-14032025.xlsx&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>gob.mx, edición 14-mar-2025</a>), con posiciones y códigos locales de <a href=&quot;https://ourairports.com/data/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>OurAirports</a> (dominio público). Ambos incluidos en la app el 14-nov-2026."><b>ICAO check</b>: Mexico's official airport list, "Sistema Aeroportuario Mexicano" (<a href="https://www.gob.mx/cms/uploads/attachment/file/984099/sistema-aeroportuario-mexicano-14-marzo-2025-14032025.xlsx" target="_blank" rel="noopener">gob.mx, 14-Mar-2025 edition</a>), with positions and local codes from <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a> (public domain). Both bundled into the app 14-Nov-2026.</li>
           <li data-es="<b>OpenStreetMap</b>: formas de pista, plataforma, calles de rodaje y hangares, y los edificios de la vista 3-D (alturas aproximadas; donde Microsoft detecta más edificios, sus <a href=&quot;https://github.com/microsoft/GlobalMLBuildingFootprints&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>Global ML Building Footprints</a>, CDLA Permissive 2.0), © <a href=&quot;https://www.openstreetmap.org/copyright&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>colaboradores de OpenStreetMap</a>, ODbL. Leídas mediante la <a href=&quot;https://wiki.openstreetmap.org/wiki/Overpass_API&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>API Overpass</a>. Si a OpenStreetMap le falta una pista, agregarla ayuda a cada piloto que usa esta app."><b>OpenStreetMap</b>: runway, ramp, taxiway and hangar shapes, and the 3-D view's buildings (approximate heights; where Microsoft's machine-detected <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">Global ML Building Footprints</a> have more, those are used, CDLA Permissive 2.0), © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Read through the <a href="https://wiki.openstreetmap.org/wiki/Overpass_API" target="_blank" rel="noopener">Overpass API</a>. If an airstrip is missing there, adding it to OpenStreetMap helps every pilot who uses this app.</li>
           <li data-es="<b>Variación magnética</b>: World Magnetic Model WMM-2025 de NOAA/NGA, calculado en la página con la biblioteca <a href=&quot;https://github.com/naturalatlas/geomagnetism&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>geomagnetism</a> (Apache 2.0)."><b>Magnetic variation</b>: NOAA/NGA World Magnetic Model WMM-2025, computed in the page with the <a href="https://github.com/naturalatlas/geomagnetism" target="_blank" rel="noopener">geomagnetism</a> library (Apache 2.0).</li>
@@ -1012,7 +1037,8 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   // v1.20: deep link (?afac= / des= / name=), 3-D on open (view=3d), embed mode (embed=1) for Planning Emergency Airstrips' Preview
   const QS = new URLSearchParams(location.search);
   const EMBED = QS.get('embed') === '1';
-  const LINK = (QS.get('afac') || QS.get('des') || QS.get('name')) ? { file: QS.get('afac') || '', des: (QS.get('des') || '').toUpperCase(), name: QS.get('name') || '' } : null;
+  const LINK = (QS.get('afac') || QS.get('des') || QS.get('name')) ? { file: QS.get('afac') || '', des: (QS.get('des') || '').toUpperCase(), name: QS.get('name') || '' }
+    : QS.get('icao') ? { icao: QS.get('icao').trim().toUpperCase(), rwy: (QS.get('rwy') || '').trim().toUpperCase() } : null;   // v1.50: ?icao=MMLT[&rwy=16]
   let want3d = QS.get('view') === '3d';
   if (EMBED){ const n = document.getElementById('ggpNav'); if (n) n.remove(); }   // no Cmd-[ / Cmd-] (ggp-nav.js needs #ggpNav); swipe is off via data-ggp-noswipe
   // X-Plane catalog, exclusion types and vegetation presets load before the language core, so their Spanish goes in here
@@ -1226,21 +1252,24 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
       hits.push([score, r]);
     }
     hits.sort((a, b) => a[0] - b[0] || a[1].des.localeCompare(b[1].des));
-    // v0.20: an ICAO code (or its IATA code) of a Mexican airport isn't in AFAC's aerodrome list; say what it is
-    if (ICAO && /^[A-Z]{3,4}$/.test(q)){
-      const a = ICAO.airports.find(x => x.code === q || (q.length === 3 && x.iata === q && !hits.some(h => norm(h[1].des) === q)));
+    // v0.20: an ICAO code (or its IATA code) of a Mexican airport isn't in AFAC's aerodrome list; say what it is.
+    // v1.50: and offer its preview (runways, pattern, visual approaches, 3-D, Fly the approach); any other 4-character code
+    // is looked up in OurAirports (any country)
+    if (/^[A-Z0-9]{3,4}$/.test(q)){
+      const a = ICAO && ICAO.airports.find(x => x.code === q || (q.length === 3 && x.iata === q && !hits.some(h => norm(h[1].des) === q)));
       if (a){
-        const li = document.createElement('li'); li.className = 'icao-note';
-        li.innerHTML = (ES ? `<b>${esc(a.code)} es un aeropuerto OACI:</b> ${esc(a.name)}${a.sam ? ', en la lista oficial de aeropuertos de México' : ''}. Ya está en ForeFlight y Garmin Pilot, con todo y pistas, así que esta app no hace falta para él. Esta app es para aeródromos sin código OACI.`
-          : `<b>${esc(a.code)} is an ICAO airport:</b> ${esc(a.name)}${a.sam ? ', on Mexico\'s official airport list' : ''}. It's already in ForeFlight and Garmin Pilot, runways and all, so this app isn't needed for it. This app is for aerodromes without an ICAO code.`)
-          + (a.lat != null ? `<div style="margin-top:6px"><button class="btn primary" type="button">${tx('Nearby airstrips around', 'Pistas cercanas a')} ${esc(a.code)}</button></div>` : '');
-        const nb = li.querySelector('button'); if (nb) nb.addEventListener('click', () => nearOpen(nearFromIcao(a)));   // v0.92 (Wayne)
+        const li = document.createElement('li'); li.className = 'icao-go'; li.tabIndex = 0; li.setAttribute('role', 'option');
+        li.innerHTML = icaoRowHtml(a.code, a.name, a.sam ? tx('on Mexico\'s official airport list', 'en la lista oficial de aeropuertos de México') : '')
+          + (a.lat != null ? `<div style="margin-top:6px"><button class="btn" type="button">${tx('Nearby airstrips around', 'Pistas cercanas a')} ${esc(a.code)}</button></div>` : '');
+        const nb = li.querySelector('button'); if (nb) nb.addEventListener('click', e => { e.stopPropagation(); nearOpen(nearFromIcao(a)); });   // v0.92 (Wayne)
+        li.addEventListener('click', () => openIcao(a.code));
+        li.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === li) openIcao(a.code); });
         ul.appendChild(li);
         if (!hits.length) return;
-      } else if (q.length === 4 && /^[A-WYZ]/.test(q) && !q.startsWith('MM') && !hits.length){
-        const li = document.createElement('li'); li.className = 'icao-note';
-        li.innerHTML = ES ? `<b>${esc(q)}</b> no está en la lista de aeródromos mexicanos de la AFAC. Esta app cubre solo aeródromos mexicanos.` : `<b>${esc(q)}</b> isn't in AFAC's list of Mexican aerodromes. This app covers Mexican aerodromes only.`;
-        ul.appendChild(li); return;
+      } else if (q.length === 4 && !hits.length){
+        const li = document.createElement('li'); li.className = 'icao-note'; li.style.cursor = 'default';
+        li.textContent = ES ? `Buscando ${q} en OurAirports…` : `Looking up ${q} in OurAirports…`;
+        ul.appendChild(li); icaoTry(q, li); return;
       }
     }
     for (const [, r] of hits.slice(0, 40)){
@@ -1256,6 +1285,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     }
     if (!hits.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = tx('No match in AFAC\'s list.', 'Sin coincidencias en la lista de la AFAC.'); li.style.cursor = 'default'; ul.appendChild(li); }
     if (q.length >= 3 && !/^[A-Z0-9]{3,4}$/.test(q)) oaTextSearch(q, new Set(hits.slice(0, 40).map(h => h[1])));
+    if (q.length >= 3 && !/^[A-Z0-9]{3,4}$/.test(q)) icaoNameSearch(q);   // v1.51 (Wayne: "Loreto" should bring up MMLT)
   }
   const pad2 = s => /^\d$/.test(String(s).trim()) ? '0' + String(s).trim() : String(s).trim();
 
@@ -1331,6 +1361,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }));
 
   function showRecord(r){
+    if (r.icao) return showIcaoRecord(r);   // v1.50
     const T = LABELS[lang];
     document.querySelectorAll('.lang button').forEach(b => { const on = b.dataset.lang === lang; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('recSource').textContent = T.src(DATA.source.edition || '—', r.file || '—');
@@ -1404,6 +1435,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   function restoreLast(){
     try {
       const L = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); if (!L) return;
+      if (L.icao){ $('q').value = L.icao; openIcao(L.icao, false, true); return; }   // v1.50
       const r = DATA.records.find(x => (x.des || '') === L.des && x.name === L.name) || (L.file && DATA.records.find(x => x.file === L.file));
       if (!r){ localStorage.removeItem(LAST_KEY); return; }
       $('q').value = r.des || r.name; pick(r);
@@ -1411,6 +1443,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }
   // v1.20: ?afac=<permit file>&des=&name= opens that airstrip; file first (unique), then designator + name, then designator alone
   function openLinked(){
+    if (LINK.icao){ openIcao(LINK.icao, true); return; }   // v1.50
     const R = DATA.records, nm = s => String(s || '').trim().toUpperCase();
     const r = (LINK.file && R.find(x => x.file === LINK.file)) || (LINK.des && LINK.name && R.find(x => nm(x.des) === LINK.des && nm(x.name) === nm(LINK.name)))
       || (LINK.des && R.find(x => nm(x.des) === LINK.des)) || (LINK.name && R.find(x => nm(x.name) === nm(LINK.name)));
@@ -1419,7 +1452,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }
   function pick(r, linked){
     if (!linked) try { localStorage.setItem(LAST_KEY, JSON.stringify({ des: r.des || '', name: r.name, file: r.file || '' })); } catch(e){}
-    rec = r; osm = null; geo = null;
+    rec = r; osm = null; geo = null; icaoMode(false); icaoSeq++;   // v1.50
     $('results').innerHTML = '';
     manualEnds = loadEnds(r);          // v0.51
     undoHist = []; $('undoLine').hidden = true;   // v1.29: the undo history is per airfield
@@ -1446,6 +1479,195 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     if (!has){ geoMsg('warn', tx('AFAC gives no position for this airfield, so there is nothing to look up. Enter the runway ends yourself below.', 'La AFAC no da posición para este aeródromo, así que no hay nada que buscar. Captura tú los extremos de la pista abajo.')); $('manual').open = true; return; }
     $('stepOut').hidden = false; draw();     // the map shows AFAC's point straight away (v0.10)
     fetchOsm();
+  }
+
+  // ---------- v1.50: ICAO airports, preview-only (Wayne, 12-Dec-2026) ----------
+  // Any airport OurAirports holds with runway end positions (ICAO, FAA or IATA code; Mexico or elsewhere): the map, the 3-D
+  // view and Fly the approach with the traffic pattern and visual approaches. No ForeFlight / Garmin Pilot / X-Plane output:
+  // those airports are already in the EFBs and the sim. Airport and runway ends from netlify/functions/apt.js (OurAirports,
+  // public domain); ramp and taxiways from OpenStreetMap as for AFAC airstrips. Runway buttons under the map pick which
+  // runway the pattern, visual approaches and Fly the approach use.
+  let icaoSeq = 0;
+  const icaoMode = on => { document.documentElement.classList.toggle('icao', !!on); if (!on){ const e = $('rwySel'); if (e){ e.hidden = true; e.innerHTML = ''; } } };
+  async function aptLookup(id){
+    const r = await fetch('/.netlify/functions/apt?id=' + encodeURIComponent(id));
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    return d;
+  }
+  // OurAirports surface codes (ASP, CON, ASPH-G, TURF, GRVL, PEM…) to words surfCat() knows
+  const oaSurf = s => { const u = String(s || '').toUpperCase();
+    return /ASP|BIT|TAR|PAV|BLACKTOP/.test(u) ? 'ASPHALT' : /CON|PEM|CEM/.test(u) ? 'CONCRETE' : /GRV|GRAV|CALICHE|CORAL|PSP/.test(u) ? 'GRAVEL'
+      : /TURF|GRASS|GRS|GRE/.test(u) ? 'GRASS' : /DIRT|SAND|CLAY|EARTH|SOIL|LAT|UNPAVED/.test(u) ? 'DIRT' : /WAT/.test(u) ? 'WATER' : u; };
+  const oaPad = s => /^\d([LRC])?$/.test(s || '') ? '0' + s : (s || '');
+  const oaType = t => ({ large_airport: tx('Large airport', 'Aeropuerto grande'), medium_airport: tx('Medium airport', 'Aeropuerto mediano'), small_airport: tx('Small airport', 'Aeropuerto pequeño'), seaplane_base: tx('Seaplane base', 'Base de hidroaviones') })[t] || t || '—';
+  const surfLabel = rw => { const c = surfCat(rw.surface); return c ? SURF[c].label : (rw.surfRaw || tx('unknown', 'desconocida')); };
+  async function openIcao(id, linked, restoring){
+    const my = ++icaoSeq;
+    let d = null, err = '';
+    try { d = await aptLookup(id); } catch (e){ err = e.message; }
+    if (my !== icaoSeq) return;     // another airfield was picked meanwhile
+    if (!d || !d.found){
+      if (restoring){ try { localStorage.removeItem(LAST_KEY); } catch(e){} return; }
+      const msg = err ? (ES ? `No se pudo buscar ${id} en OurAirports (${err}).` : `Couldn't look up ${id} in OurAirports (${err}).`) : (ES ? `${id} no está en OurAirports.` : `${id} isn't in OurAirports.`);
+      $('listStatus').className = 'status warn'; $('listStatus').textContent = msg;
+      if (EMBED) document.body.insertAdjacentHTML('afterbegin', `<p class="embed-note" style="display:block">${esc(msg)} ${tx('No preview.', 'Sin vista previa.')}</p>`);
+      return;
+    }
+    pickIcao(d, linked);
+  }
+  function pickIcao(d, linked){
+    const a = d.airport, F = 0.3048;
+    icaoSeq++;
+    if (!linked) try { localStorage.setItem(LAST_KEY, JSON.stringify({ icao: a.ident })); } catch(e){}
+    const oaRwys = (d.runways || []).filter(x => !x.closed && !/^H/i.test(x.le || '') && x.le_lat != null && x.he_lat != null).map((x, k) => ({
+      k, id: null, a: [x.le_lat, x.le_lon], b: [x.he_lat, x.he_lon], labA: oaPad(x.le), labB: oaPad(x.he), ref: oaPad(x.le) + '/' + oaPad(x.he),
+      surface: oaSurf(x.surface), surfRaw: x.surface, width: x.wid_ft ? x.wid_ft * F : null, lenFt: x.len_ft, widFt: x.wid_ft, lighted: x.lighted,
+      elevAFt: x.le_elev_ft, elevBFt: x.he_elev_ft, dispA: x.le_disp_ft ? x.le_disp_ft * F : 0, dispB: x.he_disp_ft ? x.he_disp_ft * F : 0, dispAFt: x.le_disp_ft || 0, dispBFt: x.he_disp_ft || 0, oa: true }));
+    const want = linked && LINK && LINK.icao ? oaPad(LINK.rwy) : '';
+    const hit = want ? oaRwys.find(x => x.labA === want || x.labB === want || x.ref === want) : null;
+    rec = { icao: true, des: a.ident, name: a.name, lat: a.lat, lon: a.lon, elev_m: a.elev_ft != null ? a.elev_ft * F : null, elevFt: a.elev_ft,
+      rwy: [], len_m: null, wid_m: null, surf: '', muni: a.muni, state: a.region, country: a.country, iata: a.iata, icaoCode: a.icao, type: a.type,
+      oaRwys, nAll: (d.runways || []).length, rwyIdx: hit ? hit.k : null };
+    osm = null; geo = null; manualEnds = null; pendingEnds = null;
+    if (editEnds) setEdit(false);
+    undoHist = []; $('undoLine').hidden = true; $('endA').value = ''; $('endB').value = '';
+    icaoMode(true);
+    $('results').innerHTML = ''; if (!$('q').value.trim()) $('q').value = a.ident;
+    $('listStatus').className = 'status';
+    $('recTitle').textContent = `${rec.des} · ${rec.name}`; setShortTitle('stepRec', rec.des);
+    $('nearBtn').hidden = rec.country !== 'MX';      // Nearby airstrips lists AFAC's Mexican aerodromes
+    setOpen('stepRec', false); setOpen('stepFF', false); setOpen('stepGeo', false);
+    showIcaoRecord(rec);
+    $('lnkSat').href = `https://www.google.com/maps/@?api=1&map_action=map&center=${rec.lat},${rec.lon}&zoom=15&basemap=satellite`;
+    $('lnkOsm').href = `https://www.openstreetmap.org/?mlat=${rec.lat}&mlon=${rec.lon}#map=15/${rec.lat}/${rec.lon}`;
+    $('stepRec').hidden = false; $('stepFF').hidden = true; $('stepGeo').hidden = false; $('stepOut').hidden = false;
+    $('checks').innerHTML = '';
+    build();      // OurAirports' runways draw at once; OpenStreetMap adds the ramp and taxiways when it answers
+    fetchOsm();
+  }
+  // fresh copies each build (build() sets the primary's width); OpenStreetMap's runways only when OurAirports has no ends
+  function icaoRwys(r){
+    // v1.52 (Wayne, MMLT: OurAirports' RWY 16 end sat 133 m off the runway): where OpenStreetMap has the same runway (heading
+    // within 8°, its middle within 150 m of OurAirports' centerline and 600 m along it), its ends — traced from imagery — are
+    // used; OurAirports keeps the numbers, width, surface and displaced thresholds
+    if (r.oaRwys.length) return { src: 'oa', L: r.oaRwys.map(x => {
+      const o = { ...x, a: x.a.slice(), b: x.b.slice() };
+      if (osm && osm.runways.length){
+        const h = brg(o.a, o.b), M = [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
+        const m = osm.runways.map(w => { const hw = brg(w.a, w.b), d = Math.min(Math.abs(angDiff(hw, h)), Math.abs(angDiff(hw, h + 180))), Mw = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], tk = track(o.a, o.b, Mw);
+          return { w, d, cross: Math.abs(tk.cross), along: Math.abs(tk.along - tk.len / 2) }; }).filter(c => c.d <= 8 && c.cross <= 150 && c.along <= 600).sort((p, q) => p.cross - q.cross)[0];
+        if (m){ const same = dist(m.w.a, o.a) + dist(m.w.b, o.b) <= dist(m.w.a, o.b) + dist(m.w.b, o.a), A = same ? m.w.a : m.w.b, B = same ? m.w.b : m.w.a;
+          o.osmFix = { id: m.w.id, dA: dist(A, o.a), dB: dist(B, o.b), lenM: dist(A, B) }; o.a = A.slice(); o.b = B.slice(); }
+      }
+      return o; }) };
+    if (osm && osm.runways.length) return { src: 'osm', L: osm.runways.map((x, k) => {
+      const o = { ...x, k }, pr = (x.ref || '').split('/').map(s => s.trim());
+      if (pr.length === 2 && pr.every(s => /^\d/.test(s))){ const tb = brg(x.a, x.b), n = s => parseInt(s, 10) * 10;
+        const [p, q] = Math.abs(angDiff(n(pr[0]), tb)) <= Math.abs(angDiff(n(pr[1]), tb)) ? pr : [pr[1], pr[0]]; o.labA = oaPad(p); o.labB = oaPad(q); }
+      o.surface = x.surface || ''; return o; }) };
+    return { L: [], src: '' };
+  }
+  function buildIcao(){
+    const r = rec, checks = [], add = (cls, html) => checks.push(`<li class="${cls}">${html}</li>`);
+    const { L: runways, src } = icaoRwys(r);
+    const sel = runways.find(x => x.k === r.rwyIdx) || runways.slice().sort((x, y) => dist(y.a, y.b) - dist(x.a, x.b))[0];
+    if (sel){ runways.splice(runways.indexOf(sel), 1); runways.unshift(sel); r.rwyIdx = sel.k; }
+    const prim = runways[0];
+    runways.forEach(x => { if (!x.width) x.width = 30; });
+    const byK = runways.slice().sort((x, y) => x.k - y.k);
+    const desc = x => `<b>${esc(x.labA && x.labB ? x.labA + '/' + x.labB : (x.ref || '?'))}</b> <span class="mono">${Math.round(x.lenFt || dist(x.a, x.b) / 0.3048).toLocaleString('en-US')}${x.widFt ? ' × ' + Math.round(x.widFt) : ''} ft</span> ${esc(surfLabel(x))}`;
+    if (src === 'oa'){
+      add('ok', (ES ? `OurAirports tiene ${runways.length === 1 ? 'una pista' : runways.length + ' pistas'} con la posición de sus extremos: ` : `OurAirports has ${runways.length === 1 ? 'a runway' : runways.length + ' runways'} with end positions: `) + byK.map(desc).join(' · ') + '.');
+      const fixed = byK.filter(x => x.osmFix);
+      if (fixed.length) add('info', (ES ? 'Posición de los extremos de OpenStreetMap (trazada sobre imágenes), por encima de la de OurAirports: ' : 'Runway end positions from OpenStreetMap (traced from imagery) in place of OurAirports\': ')
+        + fixed.map(x => `<b>${esc(x.labA)}/${esc(x.labB)}</b> ${ES ? 'extremos a' : 'ends'} ${Math.round(x.osmFix.dA)} m / ${Math.round(x.osmFix.dB)} m ${ES ? 'de los de OurAirports' : 'from OurAirports\''}, ${ES ? 'largo' : 'length'} ${Math.round(x.osmFix.lenM).toLocaleString('en-US')} m (${Math.round(x.osmFix.lenM / 0.3048).toLocaleString('en-US')} ft) ${ES ? 'contra' : 'vs'} ${Math.round(x.lenFt || 0).toLocaleString('en-US')} ft`).join(' · ')
+        + (ES ? '. Si el largo difiere, OpenStreetMap puede incluir una zona de parada o de sobrepaso.' : '. Where the lengths differ, OpenStreetMap may include an overrun or stopway.'));
+      const skip = r.nAll - r.oaRwys.length;
+      if (skip > 0) add('info', ES ? `${skip === 1 ? 'Otra pista queda' : skip + ' pistas más quedan'} fuera (cerrada, helipuerto o sin posición de sus extremos).` : `${skip === 1 ? 'One more runway is' : skip + ' more runways are'} left out (closed, helipad or no end positions).`);
+    } else if (src === 'osm') add('warn', (ES ? 'OurAirports no da la posición de los extremos aquí, así que las pistas vienen de OpenStreetMap: ' : 'OurAirports gives no runway end positions here, so the runways come from OpenStreetMap: ') + byK.map(desc).join(' · ') + '.');
+    else if (osm) add('warn', tx('Neither OurAirports nor OpenStreetMap has runway positions here, so there is nothing to draw.', 'Ni OurAirports ni OpenStreetMap tienen la posición de las pistas aquí, así que no hay nada que dibujar.'));
+    else add('info', tx('Looking up OpenStreetMap for the runways…', 'Consultando OpenStreetMap para las pistas…'));
+    const disp = runways.flatMap(x => [x.dispAFt ? `RWY ${esc(x.labA)} ${Math.round(x.dispAFt).toLocaleString('en-US')} ft` : '', x.dispBFt ? `RWY ${esc(x.labB)} ${Math.round(x.dispBFt).toLocaleString('en-US')} ft` : '']).filter(Boolean);
+    if (disp.length) add('info', (ES ? 'Umbral desplazado (OurAirports): ' : 'Displaced threshold (OurAirports): ') + disp.join(', ') + (ES ? '. No se modela aquí: la aproximación visual y Volar la aproximación apuntan al extremo de la pista, así que el umbral real queda esa distancia más adentro.' : '. Not modeled here: the visual approach and Fly the approach aim at the runway end, so the real threshold is that far down the runway.'));
+    if (osm){
+      const nA = osm.aprons.length, nT = osm.taxi.length;
+      add(nA + nT ? 'ok' : 'info', nA + nT ? (ES ? `De OpenStreetMap: ${[nA && nA + (nA > 1 ? ' áreas de plataforma' : ' área de plataforma'), nT && nT + (nT > 1 ? ' calles de rodaje' : ' calle de rodaje')].filter(Boolean).join(', ')} (a unos 1.5 km del punto de referencia).` : `From OpenStreetMap: ${[nA && nA + ' ramp area' + (nA > 1 ? 's' : ''), nT && nT + ' taxiway' + (nT > 1 ? 's' : '')].filter(Boolean).join(', ')} (within about 1.5 km of the reference point).`)
+        : tx('OpenStreetMap has no ramp or taxiways mapped near the reference point.', 'OpenStreetMap no tiene plataforma ni calles de rodaje cerca del punto de referencia.'));
+      if (osm.cachedAt) add('info', `${tx('OpenStreetMap data saved on this device', 'Datos de OpenStreetMap guardados en este dispositivo el')} ${fmtDate(new Date(osm.cachedAt).toISOString(), lang)}. <a href="#" id="lnkRefresh">${tx('Refresh it', 'Actualizar')}</a>.`);
+    }
+    add('info', ES ? 'Circuito dibujado con los valores de esta app (¾ NM, TPA 1,000 ft sobre la elevación del aeropuerto, por ambos lados). En un aeropuerto controlado, vuela el circuito que asigne el ATC o el que publique el AIP / Chart Supplement.'
+      : 'Traffic pattern drawn to this app\'s defaults (¾ NM, TPA 1,000 ft above the airport elevation, both sides). At a controlled airport, fly the circuit ATC assigns or the AIP / Chart Supplement publishes.');
+    r.surf = prim ? prim.surface : '';
+    $('checks').innerHTML = checks.join('');
+    const warn = checks.some(c => c.startsWith('<li class="warn"'));
+    setSum('stepGeo', prim ? (src === 'oa' ? tx('Runways from OurAirports', 'Pistas de OurAirports') : tx('Runways from OpenStreetMap', 'Pistas de OpenStreetMap')) + (osm ? (osm.aprons.length + osm.taxi.length ? tx(' · ramp/taxiways mapped', ' · plataforma/rodajes en el mapa') : tx(' · no ramp mapped', ' · sin plataforma en el mapa')) : '') : tx('No runway yet', 'Aún sin pista'),
+      warn ? 'warn' : (prim ? 'ok' : ''), prim ? (src === 'oa' ? 'OurAirports' : 'OSM') + ' · ' + runways.length + ' RWY' : tx('No runway', 'Sin pista'));
+    const rf = $('lnkRefresh'); if (rf) rf.addEventListener('click', e => { e.preventDefault(); fetchOsm(true); });
+    geoMsg('', '');
+    geo = prim ? { runways, prim } : null;
+    rwySel(runways, prim);
+    $('stepOut').hidden = false;
+    draw();
+    if (want3d && geo){ want3d = false; set3d(true); }
+  }
+  function showIcaoRecord(r){
+    const n = (v, u) => v != null ? `${Math.round(v).toLocaleString('en-US')} ${u}` : '—';
+    const rw = r.oaRwys.length ? r.oaRwys.map(x => `<span class="mono">${esc(x.ref)}</span> · ${n(x.lenFt, 'ft')}${x.widFt ? ' × ' + Math.round(x.widFt) + ' ft' : ''} · ${esc(surfLabel(x))}${x.lighted ? tx(' · lighted', ' · iluminada') : ''}`).join('<br>') : '—';
+    const rows = [
+      [tx('Location', 'Ubicación'), esc([r.muni, r.state].filter(Boolean).join(', ') || '—')],
+      [tx('Type', 'Tipo'), esc(oaType(r.type))],
+      [tx('Codes', 'Códigos'), `<span class="mono">${esc([r.icaoCode && 'ICAO ' + r.icaoCode, r.iata && 'IATA ' + r.iata, !r.icaoCode && r.des].filter(Boolean).join(' · ') || r.des)}</span>`],
+      [tx('Reference point', 'Punto de referencia'), r.lat != null ? `<span class="mono">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</span>` : '—'],
+      [tx('Elevation', 'Elevación'), r.elevFt != null ? `<span class="mono">${Math.round(r.elevFt).toLocaleString('en-US')} ft (${Math.round(r.elevFt * 0.3048).toLocaleString('en-US')} m)</span>` : '—'],
+      [tx('Runways', 'Pistas'), rw],
+    ];
+    $('recTable').innerHTML = rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
+    $('recSource').innerHTML = ES ? 'Aeropuerto y pistas de <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (dominio público); no es una fuente oficial: revisa el AIP / Chart Supplement. La lista de la AFAC no incluye aeropuertos OACI. Plataforma y calles de rodaje: OpenStreetMap. Solo vista previa y Volar la aproximación: ForeFlight, Garmin Pilot y X-Plane ya tienen este aeropuerto.'
+      : 'Airport and runways from <a href="https://ourairports.com/" target="_blank" rel="noopener">OurAirports</a> (public domain); not an official source, so check the AIP / Chart Supplement. AFAC\'s list doesn\'t carry ICAO airports. Ramp and taxiways: OpenStreetMap. Preview and Fly the approach only: ForeFlight, Garmin Pilot and X-Plane already have this airport.';
+    setSum('stepRec', [oaType(r.type), r.oaRwys.length ? `${r.oaRwys.length} RWY` : '', r.elevFt != null ? `${Math.round(r.elevFt).toLocaleString('en-US')} ft` : ''].filter(Boolean).join(' · '), '', [r.oaRwys.length ? r.oaRwys.map(x => x.ref).join(' ') : '', r.elevFt != null ? `${Math.round(r.elevFt).toLocaleString('en-US')} ft` : ''].filter(Boolean).join(' · '));
+  }
+  // Runway buttons under the map (two or more runways): which runway the pattern, visual approaches and Fly the approach use
+  function rwySel(runways, prim){
+    const el = $('rwySel'); if (!el) return;
+    const L = rec && rec.icao ? runways.filter(x => x.labA).slice().sort((x, y) => x.k - y.k) : [];
+    el.hidden = L.length < 2;
+    el.innerHTML = el.hidden ? '' : `<span class="rs-l">${tx('Runway', 'Pista')}</span><span class="rs-seg" role="group" aria-label="${tx('Runway for the pattern, visual approaches and Fly the approach', 'Pista para el circuito, las aproximaciones visuales y Volar la aproximación')}">`
+      + L.map(x => `<button type="button" data-k="${x.k}" class="${x === prim ? 'on' : ''}" aria-pressed="${x === prim}">${esc(x.labA + '/' + x.labB)}</button>`).join('') + '</span>';
+  }
+  // search: a row for an ICAO airport (Mexico's list, or any code OurAirports knows)
+  function icaoRowHtml(code, name, where, short){
+    if (short) return `<span class="des">${esc(code)}</span>${esc(name)}<span class="sub">${tx('ICAO airport', 'Aeropuerto OACI')}${where ? ' · ' + esc(where) : ''} · ${tx('preview and Fly the approach (no ForeFlight or X-Plane output)', 'vista previa y Volar la aproximación (sin salida a ForeFlight ni X-Plane)')}</span>`;
+    return `<span class="des">${esc(code)}</span>${esc(name)}<span class="sub">${tx('ICAO airport', 'Aeropuerto OACI')}${where ? ' · ' + esc(where) : ''}. ${tx('Preview its runways, traffic pattern and visual approaches in 2-D and 3-D, and Fly the approach. No ForeFlight or X-Plane output: they already have ICAO airports.', 'Vista previa de sus pistas, circuito y aproximaciones visuales en 2-D y 3-D, y Volar la aproximación. Sin salida a ForeFlight ni X-Plane: ya tienen los aeropuertos OACI.')}</span>`;
+  }
+
+  // v1.51: name search for ICAO airports (OurAirports via apt.js ?q=, any country, Mexico's first), shown at the top of the list
+  const APTQ_CACHE = {};
+  async function icaoNameSearch(q){
+    if (!(q in APTQ_CACHE)){
+      try { APTQ_CACHE[q] = (await (await fetch('/.netlify/functions/apt?q=' + encodeURIComponent(q))).json()).rows || []; }
+      catch (e){ APTQ_CACHE[q] = []; }
+    }
+    if (norm($('q').value.trim()) !== q) return;
+    const ul = $('results'), rows = APTQ_CACHE[q].slice().sort((a, b) => (b.country === 'MX') - (a.country === 'MX'));
+    if (!rows.length) return;
+    const none = ul.querySelector('li.none'); if (none) none.remove();
+    const first = ul.firstChild;
+    for (const a of rows){
+      const li = document.createElement('li'); li.className = 'icao-go'; li.tabIndex = 0; li.setAttribute('role', 'option');
+      li.innerHTML = icaoRowHtml(a.icao || a.ident, a.name, [a.muni, a.country].filter(Boolean).join(', '), true);
+      li.addEventListener('click', () => openIcao(a.ident));
+      li.addEventListener('keydown', e => { if (e.key === 'Enter') openIcao(a.ident); });
+      ul.insertBefore(li, first);
+    }
+  }
+  function icaoTry(q, li){
+    aptLookup(q).then(d => {
+      if (norm($('q').value.trim()) !== q || !li.isConnected) return;
+      if (!d.found || !d.airport){ li.className = 'icao-note'; li.innerHTML = ES ? `<b>${esc(q)}</b> no está en la lista de aeródromos mexicanos de la AFAC ni en OurAirports.` : `<b>${esc(q)}</b> isn't in AFAC's list of Mexican aerodromes or in OurAirports.`; return; }
+      li.className = 'icao-go'; li.style.cursor = ''; li.tabIndex = 0; li.setAttribute('role', 'option');
+      li.innerHTML = icaoRowHtml(d.airport.ident, d.airport.name, [d.airport.muni, d.airport.country].filter(Boolean).join(', '));
+      li.onclick = () => pickIcao(d); li.onkeydown = e => { if (e.key === 'Enter') pickIcao(d); };
+    }).catch(e => { if (li.isConnected){ li.className = 'icao-note'; li.textContent = (ES ? 'No se pudo buscar en OurAirports: ' : 'Couldn\'t look it up in OurAirports: ') + e.message; } });
   }
 
   // ---------- v0.86: Nearby airstrips ----------
@@ -1728,6 +1950,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
 
   // ---------- assemble geometry + checks ----------
   function build(){
+    if (rec && rec.icao) return buildIcao();   // v1.50
     const r = rec, checks = [];
     const add = (cls, html) => checks.push(`<li class="${cls}">${html}</li>`);
     const P = r.lat != null ? [r.lat, r.lon] : null;
@@ -1871,7 +2094,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     const hangars = osm ? osm.hangars.filter(x => near(x.pts)) : [];
     const margin = Math.max(0, Math.min(500, parseFloat($('buf').value) || 0));
     const extras = [...runways.slice(1).flatMap(r => runwayPoly(r)), ...aprons.flatMap(x => x.pts), ...taxi.flatMap(x => x.pts), ...hangars.flatMap(x => x.pts)];
-    const box = $('optBox').checked ? boxAround(prim, extras, margin) : null;
+    const box = $('optBox').checked && !rec.icao ? boxAround(prim, extras, margin) : null;   // v1.50: none at ICAO airports
     const rwyPolys = runways.map(rw => {
       const c = SURF[(rw === prim ? cat : (surfCat(rw.surface) || cat))];
       return { rw, poly: runwayPoly(rw), C: c };
@@ -2031,7 +2254,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
       Ly.taxi.forEach(t => (t.closed ? L.polygon(ll(t.pts), { color:Ly.C.ramp, weight:1, fillColor:Ly.C.ramp, fillOpacity:.9 }) : L.polyline(ll(t.pts), { color:Ly.C.ramp, weight:5, lineCap:'round' })).bindTooltip('Taxiway' + (t.ref ? ' ' + esc(t.ref) : '') + ' (OpenStreetMap)').addTo(overlay));
       Ly.hangars.forEach(g => L.polygon(ll(g.pts), { color:'#e7e4dc', weight:1, fillColor:Ly.C.rwy, fillOpacity:.85 }).bindTooltip('Hangar (OpenStreetMap)').addTo(overlay));
       Ly.rwyPolys.forEach(x => {
-        L.polygon(ll(x.poly), { color:'#ffffff', weight:1.5, fillColor:x.C.rwy, fillOpacity:1 }).bindTooltip(x.rw === pr && pr.labA ? `RWY ${pr.labA}/${pr.labB}` : 'Runway').addTo(overlay);
+        L.polygon(ll(x.poly), { color:'#ffffff', weight:1.5, fillColor:x.C.rwy, fillOpacity:1 }).bindTooltip(x.rw.labA ? `RWY ${x.rw.labA}/${x.rw.labB}` : 'Runway').addTo(overlay);
         L.polyline(ll([x.rw.a, x.rw.b]), { color:'#ffffff', weight:1, dashArray:'8 6' }).addTo(overlay);
       });
       // v0.60: traffic patterns (ForeFlight tab only)
@@ -2057,7 +2280,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         L1.forEach(o => L.marker([o.lat, o.lon], { keyboard:false, icon:L.divIcon({ className:'obs-mk', html:OBS_SVG() + `<b>${esc(obsLbl(o))}</b>`, iconSize:[90, 15], iconAnchor:[6, 14] }) }).bindTooltip(obsTip(o)).addTo(overlay));
         if ($('obsNote')){ const h = obsNoteHtml(L1); $('obsNote').innerHTML = h; $('obsNote').hidden = !h; const d = $('obsNote').querySelector('details'); if (d) d.addEventListener('toggle', () => { obsOpen = d.open; }); } }
       // v0.18: drag either end to move it (turns the runway into your own ends)
-      [['a', pr.a], ['b', pr.b]].forEach(([k, p]) => {
+      if (!rec.icao) [['a', pr.a], ['b', pr.b]].forEach(([k, p]) => {   // v1.50: no end handles at ICAO airports (nothing to edit)
         // v0.75: ends move only in "Edit runway ends" mode (Wayne: a pan on the iPhone had dragged ALA's ends without his noticing)
         const m = L.marker(p, { draggable:editEnds, interactive:editEnds, autoPan:AUTOPAN, title:editEnds ? tx('Drag to the runway end', 'Arrastra al extremo de la pista') : '', icon:hIcon('end-handle', 18) }).addTo(overlay);
         m.on('dragend', () => {
@@ -2072,13 +2295,16 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
       const lbl = (p, t) => L.marker(p, { interactive:false, icon:L.divIcon({ className:'rwy-lbl', html:esc(t), iconSize:[30, 16], iconAnchor:[15, 8] }) }).addTo(overlay);
       if (pr.labA) lbl(dest(pr.a, b + 180, 40), pr.labA);
       if (pr.labB) lbl(dest(pr.b, b, 40), pr.labB);
-      if (rec.lat != null) L.circleMarker([rec.lat, rec.lon], { radius:6, color:'#3fa7a0', weight:2, fill:false }).bindTooltip((ES ? `Punto de referencia de la AFAC ${rec.lat.toFixed(5)}, ${rec.lon.toFixed(5)}` : `AFAC reference point ${rec.lat.toFixed(5)}, ${rec.lon.toFixed(5)}`)).addTo(overlay);
-      // v0.50: where the ForeFlight waypoint goes (runway midpoint)
-      { const w = wpPoint(); L.marker(w, { interactive:false, icon:L.divIcon({ className:'wp-mark', html:`<span>+</span><b>${esc(wpName())}</b>`, iconSize:[16, 16], iconAnchor:[8, 8] }) }).addTo(overlay); }
+      // v1.50: an ICAO airport's other runways get their numbers too, dimmer (Runway buttons under the map pick which one the pattern and visuals use)
+      if (rec.icao) geo.runways.forEach(rw => { if (rw === pr || !rw.labA) return; const h2 = brg(rw.a, rw.b);
+        [[dest(rw.a, h2 + 180, 40), rw.labA], [dest(rw.b, h2, 40), rw.labB]].forEach(([p, t]) => L.marker(p, { interactive:false, icon:L.divIcon({ className:'rwy-lbl dim', html:esc(t), iconSize:[34, 16], iconAnchor:[17, 8] }) }).addTo(overlay)); });
+      if (rec.lat != null) L.circleMarker([rec.lat, rec.lon], { radius:6, color:'#3fa7a0', weight:2, fill:false }).bindTooltip(rec.icao ? (ES ? `Punto de referencia del aeropuerto (OurAirports) ${rec.lat.toFixed(5)}, ${rec.lon.toFixed(5)}` : `Airport reference point (OurAirports) ${rec.lat.toFixed(5)}, ${rec.lon.toFixed(5)}`) : (ES ? `Punto de referencia de la AFAC ${rec.lat.toFixed(5)}, ${rec.lon.toFixed(5)}` : `AFAC reference point ${rec.lat.toFixed(5)}, ${rec.lon.toFixed(5)}`)).addTo(overlay);
+      // v0.50: where the ForeFlight waypoint goes (runway midpoint); v1.50: none at ICAO airports
+      if (!rec.icao){ const w = wpPoint(); L.marker(w, { interactive:false, icon:L.divIcon({ className:'wp-mark', html:`<span>+</span><b>${esc(wpName())}</b>`, iconSize:[16, 16], iconAnchor:[8, 8] }) }).addTo(overlay); }
       const key = (rec.des || '') + rec.name;
       if (fitFor !== key){ fitFor = key; map.fitBounds(L.latLngBounds(fitPts(Ly)), { padding:[24, 24], maxZoom:17 }); }
     }
-    $('legend').innerHTML = `<span><i style="background:${Ly.C.rwy}"></i>${tx('Runway', 'Pista')} (${Ly.C.label})</span><span><i style="background:${Ly.C.ramp}"></i>${tx('Ramp / taxiways', 'Plataforma / rodajes')}</span>${Ly.box ? `<span><i style="background:${Ly.C.box};opacity:.6"></i>${tx('Airfield box', 'Recuadro del aeródromo')} (+${Ly.margin} m)</span>` : ''}<span><i style="background:transparent;border:2px solid #3fa7a0;border-radius:50%"></i>${tx('AFAC point', 'Punto de la AFAC')}</span><span><b style="color:#7fd6ee;margin-right:5px">+</b>${tx('ForeFlight waypoint (runway midpoint)', 'Waypoint de ForeFlight (mitad de la pista)')}</span>${$('paneXP').hidden && patterns().length ? `<span><i style="background:transparent;border-top:2px dashed ${PAT_COLOR};height:0;margin-top:6px"></i>${tx('Traffic patterns (downwind)', 'Circuitos de tránsito (a favor del viento)')}</span>` : ''}${$('paneXP').hidden && visReady() ? `<span><i style="background:transparent;border-top:3px dashed ${VIS_COLOR};height:0;margin-top:6px"></i>${tx('Visual approaches (advisory)', 'Aproximaciones visuales (orientativas)')}</span>` : ''}${obsNear().length ? `<span>${OBS_SVG(10)}${tx('Obstacle, FAA list (MSL, AGL)', 'Obstáculo, lista de la FAA (MSL, AGL)')}</span>` : ''}<span id="legXp" style="display:contents"></span>`;
+    $('legend').innerHTML = `<span><i style="background:${Ly.C.rwy}"></i>${tx('Runway', 'Pista')} (${Ly.C.label})</span><span><i style="background:${Ly.C.ramp}"></i>${tx('Ramp / taxiways', 'Plataforma / rodajes')}</span>${Ly.box ? `<span><i style="background:${Ly.C.box};opacity:.6"></i>${tx('Airfield box', 'Recuadro del aeródromo')} (+${Ly.margin} m)</span>` : ''}<span><i style="background:transparent;border:2px solid #3fa7a0;border-radius:50%"></i>${rec.icao ? tx('Airport reference point', 'Punto de referencia del aeropuerto') : tx('AFAC point', 'Punto de la AFAC')}</span>${rec.icao ? '' : `<span><b style="color:#7fd6ee;margin-right:5px">+</b>${tx('ForeFlight waypoint (runway midpoint)', 'Waypoint de ForeFlight (mitad de la pista)')}</span>`}${$('paneXP').hidden && patterns().length ? `<span><i style="background:transparent;border-top:2px dashed ${PAT_COLOR};height:0;margin-top:6px"></i>${tx('Traffic patterns (downwind)', 'Circuitos de tránsito (a favor del viento)')}</span>` : ''}${$('paneXP').hidden && visReady() ? `<span><i style="background:transparent;border-top:3px dashed ${VIS_COLOR};height:0;margin-top:6px"></i>${tx('Visual approaches (advisory)', 'Aproximaciones visuales (orientativas)')}</span>` : ''}${obsNear().length ? `<span>${OBS_SVG(10)}${tx('Obstacle, FAA list (MSL, AGL)', 'Obstáculo, lista de la FAA (MSL, AGL)')}</span>` : ''}<span id="legXp" style="display:contents"></span>`;
     sources(Ly);
     visPanel();
     refresh3d();
@@ -2119,7 +2345,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   // no runway yet: AFAC's point on the satellite view, KML buttons off, invite tapping the ends
   function drawPointOnly(){
     setOut(false); if (xpLayer) xpLayer.clearLayers();
-    $('legend').innerHTML = '<span><i style="background:transparent;border:2px solid #3fa7a0;border-radius:50%"></i>AFAC point</span>';
+    $('legend').innerHTML = `<span><i style="background:transparent;border:2px solid #3fa7a0;border-radius:50%"></i>${rec && rec.icao ? tx('Airport reference point', 'Punto de referencia del aeropuerto') : tx('AFAC point', 'Punto de la AFAC')}</span>`;
     $('srcList').innerHTML = tx('<li>No runway yet. When OpenStreetMap answers it will be drawn here; or tap <b>Edit runway ends</b>.</li>', '<li>Aún sin pista. Cuando OpenStreetMap responda se dibujará aquí; o toca <b>Editar extremos de pista</b>.</li>');
     if (!ensureMap() || !rec || rec.lat == null) return;
     satDepth(rec.lat, rec.lon);   // v1.05
@@ -2181,6 +2407,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
 
   // per-piece source list, shown under the map (and summarized in the KML description)
   function sources(Ly){
+    if (rec.icao) return;   // v1.50: an ICAO airport's sources are listed in its record (step 2); How this works is hidden
     const r = rec, pr = geo.prim, osmWay = id => `<a href="https://www.openstreetmap.org/way/${id}" target="_blank" rel="noopener">way ${id}</a>`;
     const afac = (ES ? `<a href="${esc(DATA.source.url)}" target="_blank" rel="noopener">lista "Aeródromos y helipuertos" de la AFAC</a>, edición ${esc(DATA.source.edition || 'vigente')}` : `<a href="${esc(DATA.source.url)}" target="_blank" rel="noopener">AFAC "Aeródromos y helipuertos" list</a>, ${esc(DATA.source.edition || 'current')} edition`);
     const items = [
@@ -2258,6 +2485,8 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
       : `<b>${esc(obsType(o.type))}</b>, ${o.agl} ft AGL · ${o.msl.toLocaleString('en-US')} ft MSL<br>${(o.d / NM_M).toFixed(1)} NM from the runway midpoint · lighting: ${esc(L[0])}<br>FAA obstacle file, ${esc(o.id)}, ${o.ver === 'O' ? 'verified' : 'unverified'}, accuracy ${esc(o.acc)}, last change ${obsJdate(o.jd)}<br><b>Limited Mexico coverage; advisory only</b>`;
   };
   function obsNoteHtml(list){
+    // v1.50: the obstacle file holds Mexico's rows only, so outside Mexico say none are loaded (not "none listed")
+    if (rec && rec.icao && rec.country !== 'MX') return tx('<b>Obstacles:</b> not loaded. This app\'s FAA obstacle file covers Mexico only, so outside Mexico no obstacles are drawn or counted in the terrain checks. Check the chart.', '<b>Obstáculos:</b> no cargados. El archivo de obstáculos de la FAA de esta app cubre solo México, así que fuera de México no se dibuja ni se cuenta ningún obstáculo en la revisión de terreno. Revisa la carta.');
     if (!OBS) return '';
     if (OBS.failed) return tx('<b>Obstacles:</b> the FAA obstacle list didn\'t load, so none are shown. That says nothing about whether there are any.', '<b>Obstáculos:</b> la lista de obstáculos de la FAA no cargó, así que no se muestra ninguno. Eso no indica si los hay o no.');
     const when = OBS.checked ? fmtDate(OBS.checked, ES ? 'es' : 'en') : '—', n = list.length, hi = n ? list.reduce((m, o) => o.msl > m.msl ? o : m) : null;
@@ -2509,7 +2738,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     if (!visOn() || !geo){ box.innerHTML = ''; return; }
     if (!vis || vis.key !== visKey() || vis.status === 'loading'){ box.innerHTML = tx('<p class="hint">Loading terrain for the visual approaches…</p>', '<p class="hint">Cargando terreno para las aproximaciones visuales…</p>'); return; }
     if (vis.status === 'fail'){ box.innerHTML = (ES ? `<div class="status warn">Sin datos de terreno, así que no se dibujan ni se mandan aproximaciones visuales (la revisión de terreno no se puede omitir). <button class="linkbtn" type="button" id="visRetry">Intentar de nuevo</button></div>` : `<div class="status warn">Terrain data unavailable, so no visual approaches are drawn or sent (the terrain check can't be skipped). <button class="linkbtn" type="button" id="visRetry">Try again</button></div>`); $('visRetry').onclick = () => { vis = null; visUpdate(); visPanel(); }; return; }
-    const elevNote = rec.elev_m != null ? ` · ${tx('AFAC field elev', 'elev. del campo AFAC')} ${ft(rec.elev_m).toLocaleString('en-US')} ft` : '';
+    const elevNote = rec.elev_m != null ? ` · ${rec.icao ? tx('field elev (OurAirports)', 'elev. del campo (OurAirports)') : tx('AFAC field elev', 'elev. del campo AFAC')} ${ft(rec.elev_m).toLocaleString('en-US')} ft` : '';
     box.innerHTML = (geo.prim.starter ? (ES ? `<div class="status warn">La pista aquí es una línea inicial con las cifras de la AFAC, no revisada contra imágenes. Primero pon los extremos de la pista sobre la pista real: las aproximaciones visuales los siguen.</div>` : `<div class="status warn">The runway here is a starter line from AFAC's figures, not checked against imagery. Put the runway ends on the airstrip first: the visual approaches follow them.</div>`) : '') +
       vis.ends.map(e => {
         const wn = e.state === 'none' ? (ES ? `<div class="status warn">Sin aproximación visual para la RWY ${esc(e.id)}: el terreno sube ${(Math.round(-e.warn.c / 10) * 10).toLocaleString('en-US')} ft por encima de la trayectoria de 3° a ${e.warn.d} NM, ${e.warn.side}.${esc(obsWhy(e.warn))}</div>` : `<div class="status warn">No visual approach for RWY ${esc(e.id)}: terrain rises ${(Math.round(-e.warn.c / 10) * 10).toLocaleString()} ft above the 3° path ${e.warn.d} NM out, ${e.warn.side}.${esc(obsWhy(e.warn))}</div>`)
@@ -2588,7 +2817,8 @@ ${visNearHtml(e)}
       a: pr.a, b: pr.b, labA: pr.labA, labB: pr.labB, widthM: pr.width,
       magVar: variation((pr.a[0] + pr.b[0]) / 2, (pr.a[1] + pr.b[1]) / 2),   // v1.41: for the Pilot view's HSI (WMM-2025, east positive)
       // v1.12: draped runways in their surface colors, OSM ramp / taxiways / hangar outlines, imagery depth, X-Plane layout
-      rwys: Ly.rwyPolys.map(x => ({ poly: x.poly, color: x.C.rwy })), aprons: Ly.aprons.map(x => x.pts), taxi: Ly.taxi.map(t => ({ pts: t.pts, closed: !!t.closed })),
+      rwys: Ly.rwyPolys.map(x => ({ poly: x.poly, color: x.C.rwy, labA: x.rw.labA || '', labB: x.rw.labB || '', paved: x.C === SURF.asphalt || x.C === SURF.concrete,   // v1.53: painted markings
+        elevA: x.rw.elevAFt != null ? x.rw.elevAFt * 0.3048 : null, elevB: x.rw.elevBFt != null ? x.rw.elevBFt * 0.3048 : null })),   // v1.53: published end elevations (OurAirports) pin the graded profile aprons: Ly.aprons.map(x => x.pts), taxi: Ly.taxi.map(t => ({ pts: t.pts, closed: !!t.closed })),
       hangars: Ly.hangars.map(x => x.pts), satZ: sat || 18, xp,
       // v1.33: FAA obstacles within 10 NM, drawn as striped towers to their AGL height
       obstacles: obsNear().map(o => ({ lat:o.lat, lon:o.lon, agl:o.agl, msl:o.msl, type:obsType(o.type) })),
@@ -2609,7 +2839,7 @@ ${visNearHtml(e)}
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
       try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.2'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
-        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.47'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.53b'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);
@@ -2891,6 +3121,7 @@ b{ color:#f5a623; }
   let linkTimer = null, packUrl = '';
   const USE_PACK = true;    // v0.33: on again — short links install (Wayne's SQA_AFAC test, 14-Nov-2026)
   function setOut(on){
+    if (on && rec && rec.icao) return;   // v1.50: ICAO airports are preview-only (no ForeFlight pack is stored)
     $('btnShare').disabled = !on; $('btnDownload').disabled = !on; $('btnOpenGP').disabled = !on; $('btnPack').disabled = !on;
     if (!on){ packUrl = ''; $('btnOpenFF').setAttribute('aria-disabled', 'true'); $('btnOpenFF').href = '#'; return; }
     if (!USE_PACK){ $('btnOpenFF').setAttribute('aria-disabled', 'false'); $('btnOpenFF').href = '#'; return; }
@@ -3092,7 +3323,7 @@ b{ color:#f5a623; }
     ].join('\n');
   }
   function xpRefresh(){
-    if (!geo || !rec) return;
+    if (!geo || !rec || rec.icao) return;   // v1.50
     const key = (rec.des || '') + rec.name;
     if (xpFor !== key){ xpFor = key; xpDefaults(); xpLoad(); }
     $('xpRampRow').hidden = layers().aprons.length > 0;
@@ -3570,7 +3801,7 @@ b{ color:#f5a623; }
   let t = null;
   // clearing the box (typing it empty or the ✕) resets everything below
   function resetAll(){
-    rec = null; osm = null; manualEnds = null; geo = null; picking = 0; if (editEnds) setEdit(false); $('undoLine').hidden = true;
+    rec = null; osm = null; manualEnds = null; geo = null; picking = 0; icaoMode(false); icaoSeq++;   // v1.50 if (editEnds) setEdit(false); $('undoLine').hidden = true;
     $('results').innerHTML = ''; $('nearBtn').hidden = true;
     ['stepRec', 'stepFF', 'stepGeo', 'stepOut'].forEach(id => $(id).hidden = true);
     xpObjs = []; xpFor = null; if (xpLayer) xpLayer.clearLayers();
@@ -3617,6 +3848,8 @@ b{ color:#f5a623; }
   $('visOk').addEventListener('click', () => visClose(true));
   $('visShow').addEventListener('click', () => visAsk(true));
   $('btn3d').addEventListener('click', () => set3d(!in3d));
+  // v1.50: an ICAO airport's runway buttons
+  $('rwySel').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || !rec || !rec.icao) return; rec.rwyIdx = +b.dataset.k; build(); });
   // v1.25: Fly the approach: into 3-D if needed, then its setup panel
   $('btnFly').addEventListener('click', async () => { if (!geo) return; if (!in3d) await set3d(true); if (window.View3D && in3d) window.View3D.flyPanel(); });
   $('visCancel').addEventListener('click', () => visClose(false));

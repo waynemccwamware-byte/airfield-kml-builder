@@ -925,7 +925,7 @@
         gsKt: s.v / KT, altFt: s.alt * FT, vsFpm: s.vs, tgtAltFt: tg ? r10(tg.ft) : null, aglFt: s.ph === 'rollout' ? 0 : (s.alt - s.gnd) * FT,
         hdgMag: mag(deg(s.h)), crsMag: mag(deg(Math.atan2(u[0], -u[1]))), dev: Math.max(-1, Math.min(1, xt / fsc)), mode: ['GPS', 'TERM'],
         wpt: fin ? 'RWY ' + P.E.id : (PH[phN] || phN).toUpperCase(), dist: fin ? (s.toThr > 30 ? (s.toThr / NM).toFixed(1) + ' NM' : '') : (toEnd / NM).toFixed(1) + ' NM',
-        title: `RWY ${P.E.id} · ${P.name} · ${phase}`, bottom: (bar.hidden ? 0 : bar.offsetHeight + 8) + 8, lang: ES ? 'es' : 'en' });
+        title: `RWY ${P.E.id} · ${P.name} · ${phase}`, top: (cau.hidden ? 0 : cau.offsetTop + cau.offsetHeight) + 6, bottom: (bar.hidden ? 0 : bar.offsetHeight + 8) + 8, lang: ES ? 'es' : 'en' });
       fhud.style.bottom = ((bar.hidden ? 0 : bar.offsetHeight + 8) + 8) + 'px';
     }
 

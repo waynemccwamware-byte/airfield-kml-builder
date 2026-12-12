@@ -532,8 +532,19 @@
     const panel = document.createElement('div'); panel.className = 'v3-fp'; panel.hidden = true; box.appendChild(panel);
     const bar = document.createElement('div'); bar.className = 'v3-fbar'; bar.hidden = true; bar.setAttribute('data-ggp-fab-avoid', ''); box.appendChild(bar);   // the Feedback button lifts clear of it
     const fhud = document.createElement('div'); fhud.className = 'v3-fhud'; fhud.hidden = true; box.appendChild(fhud);
-    fhud.innerHTML = '<div class="v3-fh-t"></div><canvas class="v3-mini" width="10" height="10"></canvas>';   // v1.41: readout, then the north-up inset map
+    fhud.innerHTML = '<div class="v3-fh-t" title="Tap to fold the readout"></div><canvas class="v3-mini" width="10" height="10" title="Tap to fold the map"></canvas><button type="button" class="v3-mini-tab" hidden title="Show the inset map">Map</button>';   // v1.41: readout, then the north-up inset map
     const fhudT = fhud.querySelector('.v3-fh-t'), mini = fhud.querySelector('.v3-mini');
+    // v1.45 (Wayne; from Fly the Route v0.91–v0.93): the readout and the inset map fold separately: a tap folds each to a small tab
+    // ("Readout" / "Map"), a tap on the tab brings it back; remembered on this device. On a phone held upright they are two boxes
+    // side by side, each sized to what's in it, so the aircraft stays in view.
+    const miniTab = fhud.querySelector('.v3-mini-tab'), PORTRAIT = () => matchMedia('(pointer:coarse) and (max-width:560px)').matches;
+    const setMini = off => { mini.hidden = off; miniTab.hidden = !off; try { localStorage.setItem('mxMini', off ? 'off' : 'on'); } catch (e){} };
+    const setRead = off => { fhudT.classList.toggle('min', off); fhudT.title = off ? 'Show the readout' : 'Tap to fold the readout'; try { localStorage.setItem('mxReadout', off ? 'off' : 'on'); } catch (e){} };
+    try { setMini(localStorage.getItem('mxMini') === 'off'); setRead(localStorage.getItem('mxReadout') === 'off'); } catch (e){}
+    fhud.addEventListener('click', e => { e.stopPropagation();
+      if (e.target.closest('.v3-fh-t')) setRead(!fhudT.classList.contains('min'));
+      else if (e.target === mini || e.target === miniTab) setMini(!mini.hidden); });
+    ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup'].forEach(ev => fhud.addEventListener(ev, e => e.stopPropagation()));
     const pit = document.createElement('div'); pit.className = 'v3-pit'; pit.hidden = true; box.appendChild(pit);
     const ctl = box.querySelector('.v3-ctl');
     const ends = () => [{ id: data.labA || tx('end A', 'extremo A'), T: A, d: [ux, uz] }, { id: data.labB || tx('end B', 'extremo B'), T: B, d: [-ux, -uz] }]
@@ -1128,13 +1139,14 @@
     // v1.41 (Wayne): a north-up inset map under the readout: the runway, the planned path dashed (light blue for a pattern,
     // amber for a straight-in, as in the scene), the track flown so far solid white, and the aircraft pointing along its heading
     function drawMini(s){
-      const P = F.P; if (!P) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(120, fhudT.offsetWidth);
+      const P = F.P; if (!P || mini.hidden) return;
+      const port = PORTRAIT(); if (!fhudT.classList.contains('min')) P.lastW = fhudT.offsetWidth;
+      const dpr = Math.min(2, window.devicePixelRatio || 1), w = port ? Math.round(Math.min(130, box.clientWidth * .3)) : Math.max(120, P.lastW || 0);
       if (!P.mb){ let x0 = 1e12, x1 = -1e12, z0 = 1e12, z1 = -1e12; const add = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
         P.P.forEach(p => add(p.x, p.z)); add(A[0], A[1]); add(B[0], B[1]); P.mb = { x0, x1, z0, z1 }; }
       const b = P.mb, dx = Math.max(200, b.x1 - b.x0), dz = Math.max(200, b.z1 - b.z0);
-      const h = Math.round(Math.min(w * 1.0, Math.max(w * .55, w * dz / dx), box.clientHeight * .32));
-      if (P.mw !== w || P.mh !== h || P.md !== dpr){ P.mw = w; P.mh = h; P.md = dpr; mini.width = w * dpr; mini.height = h * dpr; mini.style.height = h + 'px'; P.bg = null; }
+      const h = port ? w : Math.round(Math.min(w * 1.0, Math.max(w * .55, w * dz / dx), box.clientHeight * .32));
+      if (P.mw !== w || P.mh !== h || P.md !== dpr){ P.mw = w; P.mh = h; P.md = dpr; mini.width = w * dpr; mini.height = h * dpr; mini.style.height = h + 'px'; mini.style.width = port ? w + 'px' : ''; P.bg = null; }
       const pad = 16, k = Math.min((w - 2 * pad) / dx, (h - 2 * pad) / dz), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
       const X = x => w / 2 + (x - cx) * k, Z = z => h / 2 + (z - cz) * k, hue = P.straight ? '#ffb000' : '#33d1ff';
       if (!P.bg){   // the parts that don't move, drawn once per size

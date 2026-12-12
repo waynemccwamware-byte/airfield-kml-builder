@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.45 (12-Dec-2026): Fly the approach readout and inset map fold separately on a tap (Readout / Map tabs, remembered), and on a phone held upright they are two boxes side by side so the aircraft stays in view (from Fly the Route v0.91–v0.93). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.44 (12-Dec-2026): aircraft from Fly the Route v1.05–v1.06 (Wayne): high wing redrawn from the Cessna 182 Owner's Manual Principal Dimensions drawing; glass window panes on both models; light glows built without a canvas (iOS Safari's anti-fingerprinting noise showed as coloured speckles). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.43 (10-Dec-2026): 3-D view lighter on phones, from Fly the Route v0.87 (iPhone Safari ran out of memory there): imagery mosaics at most 2,048 px a side on phones, tile images not kept once drawn, mosaic canvases emptied once on the GPU, WebGL context released when the view closes (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.42 (10-Dec-2026), via Netlify preview: OpenStreetMap buildings within about 2 km of the airstrip in the 3-D view and Fly the approach (netlify/functions/osmbld.js, copied from Fly the Route v0.79 — keep in step; and Microsoft's Global ML Building Footprints via netlify/functions/msbld.js, whichever has more buildings; a week's CDN cache per airstrip): OSM height / floor count where tagged, otherwise stylized by use; picture aid only, not in the obstacle checks (Wayne). -->
@@ -331,6 +332,22 @@
   .v3-ft{ font:600 12px 'IBM Plex Mono', monospace; color:#fff; min-width:82px; }
   .v3-fhud{ position:absolute; right:8px; top:44px; z-index:3; padding:6px 9px; border-radius:8px; background:rgba(10,12,16,.72); font:500 12px/1.5 'IBM Plex Mono', monospace; color:#fff; pointer-events:none; max-width:calc(100% - 70px); }
   .v3-fhud .v3-mini{ display:block; width:100%; margin:6px 0 2px; border-radius:5px; background:rgba(8,10,14,.92); }   /* v1.41: north-up inset map */
+  /* v1.45 (Wayne; from Fly the Route): tap the readout or the inset map to fold it to a small tab; on a phone held upright, two boxes side by side */
+  .map3d .v3-fhud{ pointer-events:auto; cursor:pointer; }
+  .map3d .v3-fhud .v3-mini[hidden]{ display:none; }
+  .v3-fh-t.min{ font-size:0 !important; line-height:0 !important; }
+  .v3-fh-t.min::before{ content:'Readout'; font:600 11px/1.6 'IBM Plex Sans', sans-serif; color:#33d1ff; }
+  .v3-mini-tab{ align-self:flex-end; margin-left:auto; padding:3px 9px; border-radius:8px; border:1px solid #3a4454; background:rgba(10,12,16,.72); color:#33d1ff; font:600 11px 'IBM Plex Sans', sans-serif; cursor:pointer; }
+  .v3-mini-tab[hidden]{ display:none; }
+  @media (pointer:coarse) and (max-width:560px){
+    .map3d .v3-fhud{ left:58px; right:8px; top:44px; max-width:none; display:flex; gap:6px; align-items:flex-start; justify-content:space-between; font-size:9.5px; line-height:1.4; background:none; padding:0; }
+    .map3d .v3-fhud .v3-fh-t{ flex:0 1 auto; min-width:0; align-self:flex-start; background:rgba(10,12,16,.72); border-radius:8px; padding:4px 7px; }
+    .map3d .v3-fhud .v3-mini{ flex:none; margin:0 0 0 auto; }
+    .map3d .v3-fhud[hidden]{ display:none; }
+  }
+  @media (pointer:coarse) and (max-height:520px){   /* phone on its side: a third smaller */
+    .map3d .v3-fhud{ font-size:9.5px; line-height:1.4; padding:4px 7px; }
+  }
   .v3-fhud b{ color:#33d1ff; font-weight:600; } .v3-fhud .low{ color:#ffb000; } .v3-fhud .bad{ color:#ff5a4a; font-weight:700; }
   /* pilot's view: a glare shield, and the wing at the bottom (low wing) or top (high wing) corners */
   .v3-pit{ position:absolute; inset:0; z-index:1; pointer-events:none; }
@@ -713,7 +730,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.44</span>
+    <span class="ver mono">v1.45</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>

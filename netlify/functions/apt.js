@@ -6,6 +6,7 @@
 // threshold where OurAirports has them; for US airports those come largely from FAA data.
 // No npm packages (App Conventions §1).
 //
+// GET /.netlify/functions/apt?q=loreto   (v1.51: name search, see below)
 // GET /.netlify/functions/apt?id=MMLT   (ident, ICAO, GPS or IATA code; ident wins, then ICAO, GPS, IATA)
 // → { id, found, airport: { ident, icao, iata, name, type, lat, lon, elev_ft, muni, region, country },
 //     runways: [ { le, he, len_ft, wid_ft, surface, lighted, closed,
@@ -63,8 +64,38 @@ const json = (code, body, cache) => ({
   body: JSON.stringify(body),
 });
 
+// v1.51: name search — airports with an ICAO code (or a GPS code for large/medium airports) whose name, municipality or
+// keywords hold every word, larger airports first, up to 8: GET /.netlify/functions/apt?q=santa barbara
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+let index = null;   // [{ text, rank, row }] built once per warm instance
+function buildIndex(csv) {
+  const lines = csv.split('\n'), H = parseLine(lines[0].trim()), ix = k => H.indexOf(k), out = [];
+  const RANK = { large_airport: 0, medium_airport: 1, small_airport: 2 };
+  for (const l of lines.slice(1)) {
+    if (!/_airport"/.test(l)) continue;
+    const r = parseLine(l.trim()), type = r[ix('type')];
+    if (!(type in RANK)) continue;
+    const icao = r[ix('icao_code')], gps = r[ix('gps_code')];
+    if (!icao && !(gps && /^[A-Z]{4}$/.test(gps) && RANK[type] < 2)) continue;
+    out.push({ rank: RANK[type], text: fold([r[ix('name')], r[ix('municipality')], r[ix('keywords')]].join(' ')),
+      row: { ident: r[ix('ident')], icao: icao || gps, iata: r[ix('iata_code')], name: r[ix('name')], muni: r[ix('municipality')], country: r[ix('iso_country')] } });
+  }
+  return out;
+}
+
 exports.handler = async (event) => {
-  const id = String(((event && event.queryStringParameters) || {}).id || '').trim().toUpperCase();
+  const qs = (event && event.queryStringParameters) || {};
+  if (qs.q != null) {
+    const words = fold(qs.q).split(/\s+/).filter(w => w.length >= 2).slice(0, 6);
+    if (!words.length || fold(qs.q).trim().length < 3) return json(200, { rows: [] }, true);
+    try {
+      const c = await load();
+      if (!index || index.at !== c.at) index = Object.assign(buildIndex(c.apt), { at: c.at });
+      const hits = index.filter(x => words.every(w => x.text.includes(w))).sort((a, b) => a.rank - b.rank).slice(0, 8).map(x => x.row);
+      return { ...json(200, { rows: hits }, true), headers: { ...json(200, {}, true).headers, 'Netlify-Vary': 'query=q' } };
+    } catch (e) { return json(502, { error: String(e.message || e) }); }
+  }
+  const id = String(qs.id || '').trim().toUpperCase();
   if (!/^[A-Z0-9-]{3,8}$/.test(id)) return json(400, { error: 'bad id' });
   try {
     const c = await load();

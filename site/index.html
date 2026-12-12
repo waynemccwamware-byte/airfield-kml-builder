@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.51 (12-Dec-2026, via Netlify preview): searching by name also finds ICAO airports (apt.js ?q=: OurAirports airports with an ICAO code, any country, larger first, Mexico's listed first), shown at the top of the results, e.g. "Loreto" → MMLT (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.50 (12-Dec-2026, via Netlify preview): ICAO airports, preview-only (Wayne): type an ICAO (or FAA / IATA) code in step 1, any country, and the airport opens with its runways from OurAirports (netlify/functions/apt.js; ends, widths, surfaces; closed runways and helipads left out), ramp and taxiways from OpenStreetMap, the traffic pattern (app defaults, TPA 1,000 ft above the airport elevation) and visual approaches with the same terrain checks, the 3-D view and Fly the approach. No ForeFlight, Garmin Pilot or X-Plane output (they already have ICAO airports): those tabs, Edit runway ends, the airfield box and How this works are hidden. Two or more runways: Runway buttons under the map pick the one the pattern, visual approaches and Fly the approach use. Displaced thresholds are listed but not modeled. Obstacles: the FAA file is Mexico-only, so outside Mexico the note says none are loaded. Deep link ?icao=MMLT[&rwy=16][&view=3d][&embed=1] for Planning Emergency Airstrips v0.33's Preview; the last ICAO airport is remembered like an airstrip. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.49 (12-Dec-2026): CDN fallback: if jsDelivr drops the request, Leaflet (script and stylesheet) and three.js load from cdnjs, then unpkg (same versions) (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.48 (12-Dec-2026): Fly the approach gets Auto playback (the default on every Fly, not remembered), as in Fly the Route: 4× on the straight legs, easing to 1× about 8 s before each turn (found from the bank) until the wings are level, and 1× from 0.25 NM final through the flare and the whole rollout (no trims); the clock shows the current speed; speed and view buttons as segmented controls, as in Fly the Route (Wayne). -->
@@ -765,7 +766,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.50</span>
+    <span class="ver mono">v1.51</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -1282,6 +1283,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     }
     if (!hits.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = tx('No match in AFAC\'s list.', 'Sin coincidencias en la lista de la AFAC.'); li.style.cursor = 'default'; ul.appendChild(li); }
     if (q.length >= 3 && !/^[A-Z0-9]{3,4}$/.test(q)) oaTextSearch(q, new Set(hits.slice(0, 40).map(h => h[1])));
+    if (q.length >= 3 && !/^[A-Z0-9]{3,4}$/.test(q)) icaoNameSearch(q);   // v1.51 (Wayne: "Loreto" should bring up MMLT)
   }
   const pad2 = s => /^\d$/.test(String(s).trim()) ? '0' + String(s).trim() : String(s).trim();
 
@@ -1615,8 +1617,30 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
       + L.map(x => `<button type="button" data-k="${x.k}" class="${x === prim ? 'on' : ''}" aria-pressed="${x === prim}">${esc(x.labA + '/' + x.labB)}</button>`).join('') + '</span>';
   }
   // search: a row for an ICAO airport (Mexico's list, or any code OurAirports knows)
-  function icaoRowHtml(code, name, where){
+  function icaoRowHtml(code, name, where, short){
+    if (short) return `<span class="des">${esc(code)}</span>${esc(name)}<span class="sub">${tx('ICAO airport', 'Aeropuerto OACI')}${where ? ' · ' + esc(where) : ''} · ${tx('preview and Fly the approach (no ForeFlight or X-Plane output)', 'vista previa y Volar la aproximación (sin salida a ForeFlight ni X-Plane)')}</span>`;
     return `<span class="des">${esc(code)}</span>${esc(name)}<span class="sub">${tx('ICAO airport', 'Aeropuerto OACI')}${where ? ' · ' + esc(where) : ''}. ${tx('Preview its runways, traffic pattern and visual approaches in 2-D and 3-D, and Fly the approach. No ForeFlight or X-Plane output: they already have ICAO airports.', 'Vista previa de sus pistas, circuito y aproximaciones visuales en 2-D y 3-D, y Volar la aproximación. Sin salida a ForeFlight ni X-Plane: ya tienen los aeropuertos OACI.')}</span>`;
+  }
+
+  // v1.51: name search for ICAO airports (OurAirports via apt.js ?q=, any country, Mexico's first), shown at the top of the list
+  const APTQ_CACHE = {};
+  async function icaoNameSearch(q){
+    if (!(q in APTQ_CACHE)){
+      try { APTQ_CACHE[q] = (await (await fetch('/.netlify/functions/apt?q=' + encodeURIComponent(q))).json()).rows || []; }
+      catch (e){ APTQ_CACHE[q] = []; }
+    }
+    if (norm($('q').value.trim()) !== q) return;
+    const ul = $('results'), rows = APTQ_CACHE[q].slice().sort((a, b) => (b.country === 'MX') - (a.country === 'MX'));
+    if (!rows.length) return;
+    const none = ul.querySelector('li.none'); if (none) none.remove();
+    const first = ul.firstChild;
+    for (const a of rows){
+      const li = document.createElement('li'); li.className = 'icao-go'; li.tabIndex = 0; li.setAttribute('role', 'option');
+      li.innerHTML = icaoRowHtml(a.icao || a.ident, a.name, [a.muni, a.country].filter(Boolean).join(', '), true);
+      li.addEventListener('click', () => openIcao(a.ident));
+      li.addEventListener('keydown', e => { if (e.key === 'Enter') openIcao(a.ident); });
+      ul.insertBefore(li, first);
+    }
   }
   function icaoTry(q, li){
     aptLookup(q).then(d => {

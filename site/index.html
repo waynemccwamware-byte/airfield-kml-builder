@@ -1491,7 +1491,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   let icaoSeq = 0;
   const icaoMode = on => { document.documentElement.classList.toggle('icao', !!on); if (!on){ const e = $('rwySel'); if (e){ e.hidden = true; e.innerHTML = ''; } } };
   async function aptLookup(id){
-    const r = await fetch('/.netlify/functions/apt?id=' + encodeURIComponent(id));
+    const r = await fetch('/.netlify/functions/apt2?id=' + encodeURIComponent(id));
     const d = await r.json(); if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
     return d;
   }
@@ -1645,7 +1645,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   const APTQ_CACHE = {};
   async function icaoNameSearch(q){
     if (!(q in APTQ_CACHE)){
-      try { APTQ_CACHE[q] = (await (await fetch('/.netlify/functions/apt?q=' + encodeURIComponent(q))).json()).rows || []; }
+      try { APTQ_CACHE[q] = (await (await fetch('/.netlify/functions/apt2?q=' + encodeURIComponent(q))).json()).rows || []; }
       catch (e){ APTQ_CACHE[q] = []; }
     }
     if (norm($('q').value.trim()) !== q) return;

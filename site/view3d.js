@@ -466,7 +466,8 @@
         const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]), u = [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L], n = [-u[1], u[0]];
         over.add(strip(P, Q, w, col(r.color), .72));
         for (const s of [-1, 1]){ const o = [n[0] * s * (w / 2 - .4), n[1] * s * (w / 2 - .4)]; over.add(strip([P[0] + o[0], P[1] + o[1]], [Q[0] + o[0], Q[1] + o[1]], .8, 0xf0e8da, .85, LIFT + .05)); }
-        if (i === 0) for (let t = 30; t < L - 30; t += 30) over.add(strip([P[0] + u[0] * t, P[1] + u[1] * t], [P[0] + u[0] * (t + 15), P[1] + u[1] * (t + 15)], .9, 0xffffff, .9, LIFT + .1, 5));
+        const cl0 = L > 600 ? (r.paved ? 380 : 240) / FT : 30;   // v1.53: the centerline starts past the painted stripes and numbers
+        if (i === 0) for (let t = cl0; t < L - cl0; t += 30) over.add(strip([P[0] + u[0] * t, P[1] + u[1] * t], [P[0] + u[0] * (t + 15), P[1] + u[1] * (t + 15)], .9, 0xffffff, .9, LIFT + .1, 5));
         // v1.53 (Wayne): painted markings at each threshold, after FAA AC 150/5340-1 / AIM 2-3-3 — threshold stripes on paved
         // runways (20 ft in, 150 ft long; 4 / 6 / 8 / 12 / 16 by width 60 / 75 / 100 / 150 / 200 ft), then the runway number
         // (60 ft tall, 20 ft past the stripes), with an L / C / R letter between the number and the threshold. Dirt airstrips:

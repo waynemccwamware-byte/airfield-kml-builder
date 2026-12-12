@@ -1,5 +1,7 @@
 /* Mexican Airstrips for your EFB and Sim — 3-D view.
    v0.72 (19-Nov-2026, from the approved SQA mockup); v0.77 pattern without AFAC elevation; v0.82 north-up start.
+   v1.53 (12-Dec-2026, Wayne): runway profile smoothed over ~250 m (not a straight line) and pinned to published end elevations
+   where given; painted threshold stripes (paved) and runway numbers/letters at each threshold.
    v1.52 (12-Dec-2026, Wayne, MMLT / MMTJ): terrain graded under every runway (line fit along the centerline, blended back over
    120 m); obstacle towers all drawn but only key ones labeled (near or above TPA, under a 3° final, or the tallest).
    v1.12 (02-Dec-2026, from the approved SBY mockup, Wayne: "the ramp view is awesome"):
@@ -170,11 +172,11 @@
       return H[j*N+i]*(1-u)*(1-v) + H[j*N+i+1]*u*(1-v) + H[(j+1)*N+i]*(1-u)*v + H[(j+1)*N+i+1]*u*v; };
     const hAt = (x, z) => { for (let k = rings.length - 1; k >= 0; k--){ const v = ringH(rings[k], x, z); if (v != null) return v; } return 0; };
     const Y = h => h * EX;
-    // v1.52 (Wayne, MMLT): runways graded in the terrain model. Under each runway (plus 30 m each side and 60 m past each end)
+    // v1.52 (Wayne, MMLT): runways graded in the terrain model (v1.53: smoothed, not a straight line; see below). Under each runway (plus 30 m each side and 60 m past each end)
     // the ground is set to a straight line fitted to the model's heights along the centerline, blending back to the raw model
     // over the next 120 m, so a long runway no longer follows a few meters of elevation-model noise. Fly the approach touches
     // down on the graded surface. A picture aid only; the terrain checks in the page still use the raw model.
-    const GRADE_FLAT = 30, GRADE_END = 60, GRADE_BLEND = 120;
+    const GRADE_FLAT = 30, GRADE_END = 60, GRADE_BLEND = 120, GRADE_WIN = 250;
     let grades = null;
     const gradeSetup = L => {
       grades = [];
@@ -183,11 +185,16 @@
         const mid = (u, v) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2], a = toXZ(mid(p[0], p[3])), b = toXZ(mid(p[1], p[2]));
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 50) continue;
         const ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len, wid = Math.hypot(...[0, 1].map(k => toXZ(p[0])[k] - toXZ(p[3])[k]));
-        const n = Math.max(4, Math.ceil(len / 30)); let sx = 0, sy = 0, sxx = 0, sxy = 0, m = 0;
-        for (let i = 0; i <= n; i++){ const t = len * i / n, ll = toLL(a[0] + ux * t, a[1] + uz * t), h = L.elevM(ll[0], ll[1]); if (!isFinite(h)) continue; sx += t; sy += h; sxx += t * t; sxy += t * h; m++; }
-        if (m < 3) continue;
-        const k = (m * sxy - sx * sy) / (m * sxx - sx * sx || 1), c = (sy - k * sx) / m;
-        grades.push({ a, ux, uz, len, half: wid / 2 + GRADE_FLAT, k, c });
+        // v1.53 (Wayne, KAVX): a rolling average over ~250 m instead of v1.52's straight line, so a crown or dip the model
+        // does hold survives while its few-meter noise goes; then, where the source gives both runway-end elevations
+        // (OurAirports for ICAO airports), the profile is tilted to meet them exactly
+        const n = Math.max(4, Math.ceil(len / 30)), T = [], H = [];
+        for (let i = 0; i <= n; i++){ const t = len * i / n, ll = toLL(a[0] + ux * t, a[1] + uz * t), h = L.elevM(ll[0], ll[1]); if (isFinite(h)){ T.push(t); H.push(h); } }
+        if (T.length < 3) continue;
+        const S = T.map(t => { let sum = 0, c = 0; T.forEach((u, j) => { if (Math.abs(u - t) <= GRADE_WIN / 2){ sum += H[j]; c++; } }); return sum / c; });
+        const at = t => { if (t <= T[0]) return S[0]; for (let j = 1; j < T.length; j++) if (t <= T[j]){ const f = (t - T[j - 1]) / (T[j] - T[j - 1]); return S[j - 1] + (S[j] - S[j - 1]) * f; } return S[S.length - 1]; };
+        const eA = rw.elevA, eB = rw.elevB, pin = isFinite(eA) && isFinite(eB) && eA != null && eB != null, dA = pin ? eA - at(0) : 0, dB = pin ? eB - at(len) : 0;
+        grades.push({ a, ux, uz, len, half: wid / 2 + GRADE_FLAT, prof: t => { const q = Math.max(0, Math.min(len, t)); return at(q) + dA + (dB - dA) * q / len; } });
       }
     };
     const grade = (x, z, h) => {
@@ -196,7 +203,7 @@
       for (const g of grades){
         const dx = x - g.a[0], dz = z - g.a[1], t = dx * g.ux + dz * g.uz, c = Math.abs(-dx * g.uz + dz * g.ux);
         const out = Math.max(0, c - g.half, -GRADE_END - t, t - g.len - GRADE_END); if (out >= GRADE_BLEND) continue;
-        const f = 1 - out / GRADE_BLEND, w = f * f * (3 - 2 * f), line = g.c + g.k * Math.max(0, Math.min(g.len, t));
+        const f = 1 - out / GRADE_BLEND, w = f * f * (3 - 2 * f), line = g.prof(t);
         if (w > best){ best = w; gh = line; }
       }
       return h + (gh - h) * best;
@@ -269,6 +276,23 @@
         if (i){ const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
       return new THREE.Mesh(g, basic(color, opacity, onTop)); }
+    // v1.53: white characters painted on the ground, read from the approach: base at C0, running len metres along d, wid wide
+    const decalTex = {};
+    function decal(C0, d, len, wid, text){
+      const key = text + '|' + Math.round(wid / len * 100);
+      let tex = decalTex[key];
+      if (!tex){ const cw = 256, ch = Math.max(64, Math.round(cw * len / wid)), c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d');
+        g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; let f = ch; g.font = `700 ${f}px "Arial Narrow", Arial, sans-serif`;
+        while (g.measureText(text).width > cw * .95 && f > 10){ f -= 4; g.font = `700 ${f}px "Arial Narrow", Arial, sans-serif`; }
+        g.save(); g.translate(cw / 2, ch / 2); g.scale(1, ch / (f * .78)); g.fillText(text, 0, f * .04); g.restore();
+        tex = decalTex[key] = new THREE.CanvasTexture(c); tex.anisotropy = aniso; }
+      const n = Math.max(2, Math.ceil(len / 4) + 1), pos = [], uv = [], idx = [], r = [-d[1], d[0]];
+      for (let i = 0; i < n; i++){ const t = len * i / (n - 1);
+        for (const sgn of [-1, 1]){ const x = C0[0] + d[0] * t + r[0] * sgn * wid / 2, z = C0[1] + d[1] * t + r[1] * sgn * wid / 2; pos.push(x, Y(hAt(x, z)) + LIFT + .15, z); uv.push(sgn < 0 ? 0 : 1, t / len); }
+        if (i){ const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      over.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: .92, side: THREE.DoubleSide, depthWrite: false, ...onTop })));
+    }
     // a flat-shaded polygon laid on the ground (ramps); each corner at its own terrain height, edges subdivided
     function groundPoly(ptsXZ, color, opacity, lift = LIFT){
       let pts = ptsXZ.slice(); if (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < .01) pts.pop();
@@ -443,6 +467,23 @@
         over.add(strip(P, Q, w, col(r.color), .72));
         for (const s of [-1, 1]){ const o = [n[0] * s * (w / 2 - .4), n[1] * s * (w / 2 - .4)]; over.add(strip([P[0] + o[0], P[1] + o[1]], [Q[0] + o[0], Q[1] + o[1]], .8, 0xf0e8da, .85, LIFT + .05)); }
         if (i === 0) for (let t = 30; t < L - 30; t += 30) over.add(strip([P[0] + u[0] * t, P[1] + u[1] * t], [P[0] + u[0] * (t + 15), P[1] + u[1] * (t + 15)], .9, 0xffffff, .9, LIFT + .1, 5));
+        // v1.53 (Wayne): painted markings at each threshold, after FAA AC 150/5340-1 / AIM 2-3-3 — threshold stripes on paved
+        // runways (20 ft in, 150 ft long; 4 / 6 / 8 / 12 / 16 by width 60 / 75 / 100 / 150 / 200 ft), then the runway number
+        // (60 ft tall, 20 ft past the stripes), with an L / C / R letter between the number and the threshold. Dirt airstrips:
+        // number only, 20 ft in. Sizes shrink on narrow runways. A picture aid; not every runway is painted this way.
+        if (L > 150) [[P, u, r.labA], [Q, [-u[0], -u[1]], r.labB]].forEach(([T0, d, lab]) => {
+          const wf = w * FT, k = Math.min(1, w / 30), at = (t, c) => [T0[0] + d[0] * t - d[1] * c, T0[1] + d[1] * t + d[0] * c];   // c > 0 = pilot's right
+          let t0 = 20 / FT;
+          if (r.paved){
+            const nS = wf >= 195 ? 16 : wf >= 145 ? 12 : wf >= 95 ? 8 : wf >= 70 ? 6 : 4, slots = nS + 1, sw = w * .88 / slots, bl = 150 / FT * Math.max(.5, k);
+            for (let j = 0; j < slots; j++){ if (j === nS / 2) continue; const c = -w * .44 + sw * (j + .5); over.add(strip(at(t0, c), at(t0 + bl, c), sw * .55, 0xffffff, .92, LIFT + .12, 6)); }
+            t0 += bl + 20 / FT;
+          }
+          const m = /^(\d{1,2})([LCR]?)/.exec(String(lab || '').trim()); if (!m) return;
+          const num = m[1], let_ = m[2], hN = 60 / FT * Math.max(.45, k), gap = 20 / FT * Math.max(.45, k), dw = Math.min(w * .8, hN * .62 * num.length);
+          if (let_){ decal(at(t0, 0), d, hN, Math.min(w * .5, hN * .62), let_); t0 += hN + gap; }
+          decal(at(t0, 0), d, hN, dw, num);
+        });
       });
       // seen from afar the draped runway is only a few pixels wide: a white line marks it until the camera comes within 2 km
       far = tube([A, B].map(p => [p[0], Y(hAt(p[0], p[1])) + 8, p[1]]), 0xffffff, 5, .85); over.add(far);

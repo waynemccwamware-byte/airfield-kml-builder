@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.53 (12-Dec-2026, via Netlify preview; Wayne, KAVX): the 3-D runway profile is a ~250 m rolling average of the terrain model (not v1.52's straight line), so a crown or dip the model holds survives, and is pinned to both published runway-end elevations where the source gives them (OurAirports, ICAO airports); painted threshold stripes on paved runways (FAA AC 150/5340-1 / AIM 2-3-3 sizes and counts by width) and the runway number at every threshold, with L/C/R between the number and the threshold; floating number tags kept. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.52 (12-Dec-2026, via Netlify preview; Wayne, MMLT / MMTJ): (1) ICAO runways take OpenStreetMap's ends (traced from imagery) where OSM has the same runway, OurAirports keeping numbers, width, surface and displaced thresholds; step 3 says how far the ends moved. (2) 3-D view (view3d.js): the terrain model is graded under every runway (a straight line fitted along the centerline, 30 m either side and 60 m past the ends, blended back over 120 m), for AFAC airstrips too; Fly the approach touches down on it; the page's terrain checks still use the raw model. (3) 3-D obstacles: every tower near the pattern and finals is still drawn, but only the ones that matter are labeled (within 500 ft of TPA or above, within 300 ft below a 3° final inside 0.5 NM of an extended centerline to 5 NM, or the tallest drawn). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.51 (12-Dec-2026, via Netlify preview): searching by name also finds ICAO airports (apt.js ?q=: OurAirports airports with an ICAO code, any country, larger first, Mexico's listed first), shown at the top of the results, e.g. "Loreto" → MMLT (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.50 (12-Dec-2026, via Netlify preview): ICAO airports, preview-only (Wayne): type an ICAO (or FAA / IATA) code in step 1, any country, and the airport opens with its runways from OurAirports (netlify/functions/apt.js; ends, widths, surfaces; closed runways and helipads left out), ramp and taxiways from OpenStreetMap, the traffic pattern (app defaults, TPA 1,000 ft above the airport elevation) and visual approaches with the same terrain checks, the 3-D view and Fly the approach. No ForeFlight, Garmin Pilot or X-Plane output (they already have ICAO airports): those tabs, Edit runway ends, the airfield box and How this works are hidden. Two or more runways: Runway buttons under the map pick the one the pattern, visual approaches and Fly the approach use. Displaced thresholds are listed but not modeled. Obstacles: the FAA file is Mexico-only, so outside Mexico the note says none are loaded. Deep link ?icao=MMLT[&rwy=16][&view=3d][&embed=1] for Planning Emergency Airstrips v0.33's Preview; the last ICAO airport is remembered like an airstrip. -->
@@ -767,7 +768,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.52</span>
+    <span class="ver mono">v1.53</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -1521,7 +1522,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     const oaRwys = (d.runways || []).filter(x => !x.closed && !/^H/i.test(x.le || '') && x.le_lat != null && x.he_lat != null).map((x, k) => ({
       k, id: null, a: [x.le_lat, x.le_lon], b: [x.he_lat, x.he_lon], labA: oaPad(x.le), labB: oaPad(x.he), ref: oaPad(x.le) + '/' + oaPad(x.he),
       surface: oaSurf(x.surface), surfRaw: x.surface, width: x.wid_ft ? x.wid_ft * F : null, lenFt: x.len_ft, widFt: x.wid_ft, lighted: x.lighted,
-      dispA: x.le_disp_ft ? x.le_disp_ft * F : 0, dispB: x.he_disp_ft ? x.he_disp_ft * F : 0, dispAFt: x.le_disp_ft || 0, dispBFt: x.he_disp_ft || 0, oa: true }));
+      elevAFt: x.le_elev_ft, elevBFt: x.he_elev_ft, dispA: x.le_disp_ft ? x.le_disp_ft * F : 0, dispB: x.he_disp_ft ? x.he_disp_ft * F : 0, dispAFt: x.le_disp_ft || 0, dispBFt: x.he_disp_ft || 0, oa: true }));
     const want = linked && LINK && LINK.icao ? oaPad(LINK.rwy) : '';
     const hit = want ? oaRwys.find(x => x.labA === want || x.labB === want || x.ref === want) : null;
     rec = { icao: true, des: a.ident, name: a.name, lat: a.lat, lon: a.lon, elev_m: a.elev_ft != null ? a.elev_ft * F : null, elevFt: a.elev_ft,
@@ -2816,7 +2817,8 @@ ${visNearHtml(e)}
       a: pr.a, b: pr.b, labA: pr.labA, labB: pr.labB, widthM: pr.width,
       magVar: variation((pr.a[0] + pr.b[0]) / 2, (pr.a[1] + pr.b[1]) / 2),   // v1.41: for the Pilot view's HSI (WMM-2025, east positive)
       // v1.12: draped runways in their surface colors, OSM ramp / taxiways / hangar outlines, imagery depth, X-Plane layout
-      rwys: Ly.rwyPolys.map(x => ({ poly: x.poly, color: x.C.rwy })), aprons: Ly.aprons.map(x => x.pts), taxi: Ly.taxi.map(t => ({ pts: t.pts, closed: !!t.closed })),
+      rwys: Ly.rwyPolys.map(x => ({ poly: x.poly, color: x.C.rwy, labA: x.rw.labA || '', labB: x.rw.labB || '', paved: x.C === SURF.asphalt || x.C === SURF.concrete,   // v1.53: painted markings
+        elevA: x.rw.elevAFt != null ? x.rw.elevAFt * 0.3048 : null, elevB: x.rw.elevBFt != null ? x.rw.elevBFt * 0.3048 : null })),   // v1.53: published end elevations (OurAirports) pin the graded profile aprons: Ly.aprons.map(x => x.pts), taxi: Ly.taxi.map(t => ({ pts: t.pts, closed: !!t.closed })),
       hangars: Ly.hangars.map(x => x.pts), satZ: sat || 18, xp,
       // v1.33: FAA obstacles within 10 NM, drawn as striped towers to their AGL height
       obstacles: obsNear().map(o => ({ lat:o.lat, lon:o.lon, agl:o.agl, msl:o.msl, type:obsType(o.type) })),
@@ -2837,7 +2839,7 @@ ${visNearHtml(e)}
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
       try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.2'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
-        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.52'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.53'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

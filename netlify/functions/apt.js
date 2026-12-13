@@ -1,4 +1,4 @@
-// Mexican Airstrips for your EFB and Sim — v1.50 (12-Dec-2026): an ICAO (or other coded) airport and its runways, any country.
+// Mexican Airstrips for your EFB and Sim — v1.56 (12-Dec-2026; App Conventions §3j: name search over every airport, rows with position, as Fly the Approach v0.4 / Fly the Route v1.12); first v1.50 (12-Dec-2026): an ICAO (or other coded) airport and its runways, any country.
 //
 // For the preview-only ICAO mode (map, 3-D view, Fly the approach; no ForeFlight or X-Plane output). AFAC's list holds
 // no ICAO airports, so the airport and its runway ends come from OurAirports (public domain, ourairports.com/data; the
@@ -77,10 +77,12 @@ function buildIndex(csv) {
     if (!/_airport"/.test(l)) continue;
     const r = parseLine(l.trim()), type = r[ix('type')];
     if (!(type in RANK)) continue;
-    const icao = r[ix('icao_code')], gps = r[ix('gps_code')];
-    if (!icao && !(gps && /^[A-Z]{4}$/.test(gps) && RANK[type] < 2)) continue;
-    out.push({ rank: RANK[type], text: fold([r[ix('name')], r[ix('municipality')], r[ix('keywords')]].join(' ')),
-      row: { ident: r[ix('ident')], icao: icao || gps, iata: r[ix('iata_code')], name: r[ix('name')], muni: r[ix('municipality')], country: r[ix('iso_country')] } });
+    const icao = r[ix('icao_code')], gps = r[ix('gps_code')], local = r[ix('local_code')], ident = r[ix('ident')];
+    // v0.4 (Fly the Approach, 12-Dec-2026, Wayne): every airport, not only ICAO ones, so a name finds small fields too
+    // (Oceano -> L52). The code shown is the ICAO code, else the local (FAA) code, else the GPS code, else OurAirports' ident.
+    out.push({ rank: RANK[type] + (icao ? 0 : 0.5), text: fold([r[ix('name')], r[ix('municipality')], r[ix('keywords')], local, ident].join(' ')),
+      row: { ident, icao: icao || local || gps || ident, iata: r[ix('iata_code')], name: r[ix('name')], muni: r[ix('municipality')], country: r[ix('iso_country')],
+        lat: +r[ix('latitude_deg')], lon: +r[ix('longitude_deg')], type, elev_ft: +r[ix('elevation_ft')] || 0 } });   // Fly the Route: position for distances and the route
   }
   return out;
 }
@@ -111,7 +113,7 @@ exports.handler = async (event) => {
       he_lat: num(r.he_latitude_deg), he_lon: num(r.he_longitude_deg), he_elev_ft: num(r.he_elevation_ft), he_hdg: num(r.he_heading_degT), he_disp_ft: num(r.he_displaced_threshold_ft),
     }));
     return json(200, { id, found: true, airport: {
-      ident: a.ident, icao: a.icao_code || '', iata: a.iata_code || '', name: a.name, type: a.type,
+      ident: a.ident, icao: a.icao_code || '', iata: a.iata_code || '', local: a.local_code || '', gps: a.gps_code || '', name: a.name, type: a.type,
       lat: num(a.latitude_deg), lon: num(a.longitude_deg), elev_ft: num(a.elevation_ft),
       muni: a.municipality || '', region: a.iso_region || '', country: a.iso_country || '',
     }, runways }, true);

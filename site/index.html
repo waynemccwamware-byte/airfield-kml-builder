@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.56 (12-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): airport search as comprehensive as the other apps: any 3- or 4-character code that isn't an AFAC designator is looked up in OurAirports (L52, 0CA3, SBA), above AFAC's partial matches; the name search covers every airport, not only ICAO ones (apt.js v0.4 index, new address aptq), Mexican non-ICAO fields left to AFAC's list; rows say "Airport". -->
 <!-- Mexican Airstrips for your EFB and Sim v1.55 (12-Dec-2026): airport lookups no longer get another search's cached answer (one Netlify-Vary rule, id|q, in apt.js). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.54 (12-Dec-2026): an ICAO airport's Runway buttons sit in the button row right of Fly the approach, wrapping below when there's no room (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.53 (12-Dec-2026, via Netlify preview; Wayne, KAVX): the 3-D runway profile is a ~250 m rolling average of the terrain model (not v1.52's straight line), so a crown or dip the model holds survives, and is pinned to both published runway-end elevations where the source gives them (OurAirports, ICAO airports); painted threshold stripes on paved runways (FAA AC 150/5340-1 / AIM 2-3-3 sizes and counts by width) and the runway number at every threshold, with L/C/R between the number and the threshold; floating number tags kept. -->
@@ -770,7 +771,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.55</span>
+    <span class="ver mono">v1.56</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -1267,10 +1268,13 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         li.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === li) openIcao(a.code); });
         ul.appendChild(li);
         if (!hits.length) return;
-      } else if (q.length === 4 && !hits.length){
+      } else if (!hits.some(h => h[0] === 0)){
+        // v1.56 (App Conventions §3j, Wayne): any 3- or 4-character code that isn't an AFAC designator is looked up in
+        // OurAirports (FAA IDs like L52, private US fields like 0CA3), at the top of the list, above AFAC's partial matches
         const li = document.createElement('li'); li.className = 'icao-note'; li.style.cursor = 'default';
         li.textContent = ES ? `Buscando ${q} en OurAirports…` : `Looking up ${q} in OurAirports…`;
-        ul.appendChild(li); icaoTry(q, li); return;
+        if (hits.length) li.dataset.quiet = '1';   // not found: just drop the row, the AFAC matches below answer it
+        ul.appendChild(li); icaoTry(q, li); if (!hits.length) return;
       }
     }
     for (const [, r] of hits.slice(0, 40)){
@@ -1637,19 +1641,21 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }
   // search: a row for an ICAO airport (Mexico's list, or any code OurAirports knows)
   function icaoRowHtml(code, name, where, short){
-    if (short) return `<span class="des">${esc(code)}</span>${esc(name)}<span class="sub">${tx('ICAO airport', 'Aeropuerto OACI')}${where ? ' · ' + esc(where) : ''} · ${tx('preview and Fly the approach (no ForeFlight or X-Plane output)', 'vista previa y Volar la aproximación (sin salida a ForeFlight ni X-Plane)')}</span>`;
-    return `<span class="des">${esc(code)}</span>${esc(name)}<span class="sub">${tx('ICAO airport', 'Aeropuerto OACI')}${where ? ' · ' + esc(where) : ''}. ${tx('Preview its runways, traffic pattern and visual approaches in 2-D and 3-D, and Fly the approach. No ForeFlight or X-Plane output: they already have ICAO airports.', 'Vista previa de sus pistas, circuito y aproximaciones visuales en 2-D y 3-D, y Volar la aproximación. Sin salida a ForeFlight ni X-Plane: ya tienen los aeropuertos OACI.')}</span>`;
+    if (short) return `<span class="des">${esc(code)}</span>${esc(name)}<span class="sub">${tx('Airport', 'Aeropuerto')}${where ? ' · ' + esc(where) : ''} · ${tx('preview and Fly the approach (no ForeFlight or X-Plane output)', 'vista previa y Volar la aproximación (sin salida a ForeFlight ni X-Plane)')}</span>`;
+    return `<span class="des">${esc(code)}</span>${esc(name)}<span class="sub">${tx('Airport', 'Aeropuerto')}${where ? ' · ' + esc(where) : ''}. ${tx('Preview its runways, traffic pattern and visual approaches in 2-D and 3-D, and Fly the approach. No ForeFlight or X-Plane output: they already have this airport.', 'Vista previa de sus pistas, circuito y aproximaciones visuales en 2-D y 3-D, y Volar la aproximación. Sin salida a ForeFlight ni X-Plane: ya tienen este aeropuerto.')}</span>`;
   }
 
   // v1.51: name search for ICAO airports (OurAirports via apt.js ?q=, any country, Mexico's first), shown at the top of the list
   const APTQ_CACHE = {};
   async function icaoNameSearch(q){
     if (!(q in APTQ_CACHE)){
-      try { APTQ_CACHE[q] = (await (await fetch('/.netlify/functions/apt2?q=' + encodeURIComponent(q))).json()).rows || []; }
+      // v1.56: aptq = apt.js's name search over every airport (not only ICAO ones), under its own address (fresh cache)
+      try { APTQ_CACHE[q] = (await (await fetch('/.netlify/functions/aptq?q=' + encodeURIComponent(q))).json()).rows || []; }
       catch (e){ APTQ_CACHE[q] = []; }
     }
     if (norm($('q').value.trim()) !== q) return;
-    const ul = $('results'), rows = APTQ_CACHE[q].slice().sort((a, b) => (b.country === 'MX') - (a.country === 'MX'));
+    // Mexican fields without an ICAO code are AFAC's (in the list with full ForeFlight / X-Plane output), so not repeated here
+    const ul = $('results'), rows = APTQ_CACHE[q].filter(a => a.country !== 'MX' || /^MM[A-Z]{2}$/.test(a.icao || '')).sort((a, b) => (b.country === 'MX') - (a.country === 'MX'));
     if (!rows.length) return;
     const none = ul.querySelector('li.none'); if (none) none.remove();
     const first = ul.firstChild;
@@ -1664,6 +1670,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   function icaoTry(q, li){
     aptLookup(q).then(d => {
       if (norm($('q').value.trim()) !== q || !li.isConnected) return;
+      if ((!d.found || !d.airport) && li.dataset.quiet){ li.remove(); return; }
       if (!d.found || !d.airport){ li.className = 'icao-note'; li.innerHTML = ES ? `<b>${esc(q)}</b> no está en la lista de aeródromos mexicanos de la AFAC ni en OurAirports.` : `<b>${esc(q)}</b> isn't in AFAC's list of Mexican aerodromes or in OurAirports.`; return; }
       li.className = 'icao-go'; li.style.cursor = ''; li.tabIndex = 0; li.setAttribute('role', 'option');
       li.innerHTML = icaoRowHtml(d.airport.ident, d.airport.name, [d.airport.muni, d.airport.country].filter(Boolean).join(', '));

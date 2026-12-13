@@ -61,7 +61,7 @@ const json = (code, body, cache) => ({
     'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=604800',
     // one rule for every answer from this function: the cache keys on both id and q (12-Dec-2026: with query=id on
     // code answers and query=q on name answers, the edge cache served one search's answer for another, e.g. KSB for KSBA)
-    'Netlify-Vary': 'query=id|q',
+    'Netlify-Vary': 'query=id|q|v',   // v: callers' cache generation (v=2 from 13-Dec-2026, after the local-code fix)
   } : { 'Cache-Control': 'no-store' }),
   body: JSON.stringify(body),
 });
@@ -77,10 +77,11 @@ function buildIndex(csv) {
     if (!/_airport"/.test(l)) continue;
     const r = parseLine(l.trim()), type = r[ix('type')];
     if (!(type in RANK)) continue;
-    const icao = r[ix('icao_code')], gps = r[ix('gps_code')];
-    if (!icao && !(gps && /^[A-Z]{4}$/.test(gps) && RANK[type] < 2)) continue;
-    out.push({ rank: RANK[type], text: fold([r[ix('name')], r[ix('municipality')], r[ix('keywords')]].join(' ')),
-      row: { ident: r[ix('ident')], icao: icao || gps, iata: r[ix('iata_code')], name: r[ix('name')], muni: r[ix('municipality')], country: r[ix('iso_country')] } });
+    const icao = r[ix('icao_code')], gps = r[ix('gps_code')], local = r[ix('local_code')], ident = r[ix('ident')];
+    // v0.4 (Fly the Approach, 12-Dec-2026, Wayne): every airport, not only ICAO ones, so a name finds small fields too
+    // (Oceano -> L52). The code shown is the ICAO code, else the local (FAA) code, else the GPS code, else OurAirports' ident.
+    out.push({ rank: RANK[type] + (icao ? 0 : 0.5), text: fold([r[ix('name')], r[ix('municipality')], r[ix('keywords')], local, ident].join(' ')),
+      row: { ident, icao: icao || local || gps || ident, iata: r[ix('iata_code')], name: r[ix('name')], muni: r[ix('municipality')], country: r[ix('iso_country')] } });
   }
   return out;
 }
@@ -101,9 +102,14 @@ exports.handler = async (event) => {
   if (!/^[A-Z0-9-]{3,8}$/.test(id)) return json(400, { error: 'bad id' });
   try {
     const c = await load();
-    const rows = linesWith(c.apt, id).filter(r => !/heliport|balloonport|closed/.test(r.type || ''));
-    const a = rows.find(r => r.ident === id) || rows.find(r => r.icao_code === id) || rows.find(r => r.gps_code === id) || rows.find(r => r.iata_code === id);
-    if (!a) return json(200, { id, found: false }, true);
+    // 13-Dec-2026 (Wayne: L05 Kern Valley, O79 Sierraville, O02 Nervino not found): FAA identifiers are OurAirports' local
+    // codes (KL05's local code is L05), which this didn't look at; and a 3-character US code may be filed with a K in front
+    const k = /^[A-Z0-9]{3}$/.test(id) ? 'K' + id : '';
+    const rows = [...linesWith(c.apt, id), ...(k ? linesWith(c.apt, k) : [])].filter(r => !/heliport|balloonport|closed/.test(r.type || ''));
+    const a = rows.find(r => r.ident === id) || rows.find(r => r.icao_code === id) || rows.find(r => r.gps_code === id)
+      || rows.find(r => r.local_code === id && r.iso_country === 'US') || rows.find(r => r.iata_code === id) || rows.find(r => r.local_code === id)
+      || (k && (rows.find(r => r.ident === k && r.iso_country === 'US') || rows.find(r => r.gps_code === k && r.iso_country === 'US')));
+    if (!a) return json(200, { id, found: false }, false);   // not cached: a miss shouldn't stick for a week
     const runways = linesWith(c.rwy, a.ident).filter(r => r.airport_ident === a.ident).map(r => ({
       le: r.le_ident, he: r.he_ident, len_ft: num(r.length_ft), wid_ft: num(r.width_ft), surface: r.surface || '',
       lighted: r.lighted === '1', closed: r.closed === '1',
@@ -111,7 +117,7 @@ exports.handler = async (event) => {
       he_lat: num(r.he_latitude_deg), he_lon: num(r.he_longitude_deg), he_elev_ft: num(r.he_elevation_ft), he_hdg: num(r.he_heading_degT), he_disp_ft: num(r.he_displaced_threshold_ft),
     }));
     return json(200, { id, found: true, airport: {
-      ident: a.ident, icao: a.icao_code || '', iata: a.iata_code || '', name: a.name, type: a.type,
+      ident: a.ident, icao: a.icao_code || '', iata: a.iata_code || '', local: a.local_code || '', gps: a.gps_code || '', name: a.name, type: a.type,
       lat: num(a.latitude_deg), lon: num(a.longitude_deg), elev_ft: num(a.elevation_ft),
       muni: a.municipality || '', region: a.iso_region || '', country: a.iso_country || '',
     }, runways }, true);

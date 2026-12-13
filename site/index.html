@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Mexican Airstrips for your EFB and Sim v1.56 (12-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): airport search as comprehensive as the other apps: any 3- or 4-character code that isn't an AFAC designator is looked up in OurAirports (L52, 0CA3, SBA), above AFAC's partial matches; the name search covers every airport, not only ICAO ones (apt.js v0.4 index, new address aptq), Mexican non-ICAO fields left to AFAC's list; rows say "Airport". -->
+<!-- Mexican Airstrips for your EFB and Sim v1.56 (12/13-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): the search box is the GeezerGeek Pilot shared airport field (ggp-airport.js from the Control Panel): AFAC airstrips plus every other airport (FAA, openAIP, OurAirports) by code or name, one list as in every app; an AFAC pick (or SQA / XSQA typed) opens its AFAC record, any other airport its preview (by its OurAirports ident when picked). apt.js finds FAA identifiers (L05: OurAirports' local code) and doesn't cache misses; callers v=2. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.55 (12-Dec-2026): airport lookups no longer get another search's cached answer (one Netlify-Vary rule, id|q, in apt.js). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.54 (12-Dec-2026): an ICAO airport's Runway buttons sit in the button row right of Fly the approach, wrapping below when there's no room (Wayne). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.53 (12-Dec-2026, via Netlify preview; Wayne, KAVX): the 3-D runway profile is a ~250 m rolling average of the terrain model (not v1.52's straight line), so a crown or dip the model holds survives, and is pinned to both published runway-end elevations where the source gives them (OurAirports, ICAO airports); painted threshold stripes on paved runways (FAA AC 150/5340-1 / AIM 2-3-3 sizes and counts by width) and the runway number at every threshold, with L/C/R between the number and the threshold; floating number tags kept. -->
@@ -56,6 +56,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="MX Airstrips">
+<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-airport.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1495,7 +1496,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   let icaoSeq = 0;
   const icaoMode = on => { document.documentElement.classList.toggle('icao', !!on); if (!on){ const e = $('rwySel'); if (e){ e.hidden = true; e.innerHTML = ''; } } };
   async function aptLookup(id){
-    const r = await fetch('/.netlify/functions/apt2?id=' + encodeURIComponent(id));
+    const r = await fetch('/.netlify/functions/apt2?id=' + encodeURIComponent(id) + '&v=2');
     const d = await r.json(); if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
     return d;
   }
@@ -1650,7 +1651,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   async function icaoNameSearch(q){
     if (!(q in APTQ_CACHE)){
       // v1.56: aptq = apt.js's name search over every airport (not only ICAO ones), under its own address (fresh cache)
-      try { APTQ_CACHE[q] = (await (await fetch('/.netlify/functions/aptq?q=' + encodeURIComponent(q))).json()).rows || []; }
+      try { APTQ_CACHE[q] = (await (await fetch('/.netlify/functions/aptq?q=' + encodeURIComponent(q) + '&v=2')).json()).rows || []; }
       catch (e){ APTQ_CACHE[q] = []; }
     }
     if (norm($('q').value.trim()) !== q) return;
@@ -3819,9 +3820,26 @@ b{ color:#f5a623; }
     fitFor = null;
   }
   const onQuery = () => { clearTimeout(t); if (!$('q').value.trim()){ try { localStorage.removeItem(LAST_KEY); } catch(e){} resetAll(); return; } t = setTimeout(search, 120); };
-  $('q').addEventListener('input', onQuery);
-  $('q').addEventListener('search', onQuery);
-  $('q').addEventListener('keydown', e => { if (e.key === 'Enter'){ const li = $('results').querySelector('li'); if (li) li.click(); } });
+  // v1.56 (App Conventions §3j, Wayne 13-Dec-2026): the search box is the GeezerGeek Pilot shared airport field (ggp-airport.js
+  // from the Control Panel): AFAC airstrips, and every other airport (FAA, openAIP, OurAirports) by code or name, one list,
+  // as in every app. An AFAC pick (or SQA / XSQA typed) opens the AFAC record as before; any other airport opens its preview.
+  // The old search stays as the fallback if the shared field didn't load.
+  if (window.GGPAirport){
+    const afacRec = des => DATA && DATA.records.find(r => desKey(r) === des);
+    GGPAirport.attach($('q'), { label: tx('Airfield', 'Aeródromo'), placeholder: tx('SBY or XSBY, Scorpion Bay, KSBA…', 'SBY o XSBY, Scorpion Bay, KSBA…'), lang: ES ? 'es' : '',
+      get: () => $('q').dataset.cur || '',
+      set: (code, row) => { clearTimeout(t); $('results').innerHTML = '';
+        if (!code){ try { localStorage.removeItem(LAST_KEY); } catch(e){} $('q').dataset.cur = ''; resetAll(); return; }
+        $('q').dataset.cur = code;
+        const des = row ? (row.src === 'AFAC' ? row.des : null) : code.replace(/^X(?=[A-Z0-9]{3}$)/, '');
+        const r = des && afacRec(des);
+        if (r){ $('q').value = code; pick(r); return; }
+        openIcao(row && row.src === 'OurAirports' && row.ident ? row.ident : code); } });
+  } else {
+    $('q').addEventListener('input', onQuery);
+    $('q').addEventListener('search', onQuery);
+    $('q').addEventListener('keydown', e => { if (e.key === 'Enter'){ const li = $('results').querySelector('li'); if (li) li.click(); } });
+  }
   $('btnShare').addEventListener('click', share);
   $('btnOpenGP').addEventListener('click', () => { if (!$('btnOpenGP').classList.contains('dev-off')) openViaLink(); });
   $('btnPack').addEventListener('click', downloadPack);

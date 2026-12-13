@@ -1,4 +1,4 @@
-// Mexican Airstrips for your EFB and Sim — v1.56 (12-Dec-2026; App Conventions §3j: name search over every airport, rows with position, as Fly the Approach v0.4 / Fly the Route v1.12); first v1.50 (12-Dec-2026): an ICAO (or other coded) airport and its runways, any country.
+// Mexican Airstrips for your EFB and Sim — v1.50 (12-Dec-2026): an ICAO (or other coded) airport and its runways, any country.
 //
 // For the preview-only ICAO mode (map, 3-D view, Fly the approach; no ForeFlight or X-Plane output). AFAC's list holds
 // no ICAO airports, so the airport and its runway ends come from OurAirports (public domain, ourairports.com/data; the
@@ -61,7 +61,7 @@ const json = (code, body, cache) => ({
     'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=604800',
     // one rule for every answer from this function: the cache keys on both id and q (12-Dec-2026: with query=id on
     // code answers and query=q on name answers, the edge cache served one search's answer for another, e.g. KSB for KSBA)
-    'Netlify-Vary': 'query=id|q',
+    'Netlify-Vary': 'query=id|q|v',   // v: callers' cache generation (v=2 from 13-Dec-2026, after the local-code fix)
   } : { 'Cache-Control': 'no-store' }),
   body: JSON.stringify(body),
 });
@@ -81,8 +81,7 @@ function buildIndex(csv) {
     // v0.4 (Fly the Approach, 12-Dec-2026, Wayne): every airport, not only ICAO ones, so a name finds small fields too
     // (Oceano -> L52). The code shown is the ICAO code, else the local (FAA) code, else the GPS code, else OurAirports' ident.
     out.push({ rank: RANK[type] + (icao ? 0 : 0.5), text: fold([r[ix('name')], r[ix('municipality')], r[ix('keywords')], local, ident].join(' ')),
-      row: { ident, icao: icao || local || gps || ident, iata: r[ix('iata_code')], name: r[ix('name')], muni: r[ix('municipality')], country: r[ix('iso_country')],
-        lat: +r[ix('latitude_deg')], lon: +r[ix('longitude_deg')], type, elev_ft: +r[ix('elevation_ft')] || 0 } });   // Fly the Route: position for distances and the route
+      row: { ident, icao: icao || local || gps || ident, iata: r[ix('iata_code')], name: r[ix('name')], muni: r[ix('municipality')], country: r[ix('iso_country')] } });
   }
   return out;
 }
@@ -103,9 +102,14 @@ exports.handler = async (event) => {
   if (!/^[A-Z0-9-]{3,8}$/.test(id)) return json(400, { error: 'bad id' });
   try {
     const c = await load();
-    const rows = linesWith(c.apt, id).filter(r => !/heliport|balloonport|closed/.test(r.type || ''));
-    const a = rows.find(r => r.ident === id) || rows.find(r => r.icao_code === id) || rows.find(r => r.gps_code === id) || rows.find(r => r.iata_code === id);
-    if (!a) return json(200, { id, found: false }, true);
+    // 13-Dec-2026 (Wayne: L05 Kern Valley, O79 Sierraville, O02 Nervino not found): FAA identifiers are OurAirports' local
+    // codes (KL05's local code is L05), which this didn't look at; and a 3-character US code may be filed with a K in front
+    const k = /^[A-Z0-9]{3}$/.test(id) ? 'K' + id : '';
+    const rows = [...linesWith(c.apt, id), ...(k ? linesWith(c.apt, k) : [])].filter(r => !/heliport|balloonport|closed/.test(r.type || ''));
+    const a = rows.find(r => r.ident === id) || rows.find(r => r.icao_code === id) || rows.find(r => r.gps_code === id)
+      || rows.find(r => r.local_code === id && r.iso_country === 'US') || rows.find(r => r.iata_code === id) || rows.find(r => r.local_code === id)
+      || (k && (rows.find(r => r.ident === k && r.iso_country === 'US') || rows.find(r => r.gps_code === k && r.iso_country === 'US')));
+    if (!a) return json(200, { id, found: false }, false);   // not cached: a miss shouldn't stick for a week
     const runways = linesWith(c.rwy, a.ident).filter(r => r.airport_ident === a.ident).map(r => ({
       le: r.le_ident, he: r.he_ident, len_ft: num(r.length_ft), wid_ft: num(r.width_ft), surface: r.surface || '',
       lighted: r.lighted === '1', closed: r.closed === '1',

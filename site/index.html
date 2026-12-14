@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.57 (14-Dec-2026, Wayne): Share the approach in the Fly panel, as in Fly the Approach v0.6/v0.7; a shared link opens the airstrip in 3-D at the start of the approach, paused, ready to fly (view3d.js v1.59). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.56 (12/13-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): the search box is the GeezerGeek Pilot shared airport field (ggp-airport.js from the Control Panel): AFAC airstrips plus every other airport (FAA, openAIP, OurAirports) by code or name, one list as in every app; an AFAC pick (or SQA / XSQA typed) opens its AFAC record, any other airport its preview (by its OurAirports ident when picked). apt.js finds FAA identifiers (L05: OurAirports' local code) and doesn't cache misses; callers v=2. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.55 (12-Dec-2026): airport lookups no longer get another search's cached answer (one Netlify-Vary rule, id|q, in apt.js). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.54 (12-Dec-2026): an ICAO airport's Runway buttons sit in the button row right of Fly the approach, wrapping below when there's no room (Wayne). -->
@@ -338,6 +339,16 @@
   .v3-fp-adv{ margin:6px 0 4px; font-size:11.5px; color:var(--text-muted); } .v3-fp-adv b{ color:#ffb000; }
   .v3-fp-more{ margin:0 0 6px; } .v3-fp-more summary{ cursor:pointer; font-size:12px; color:#7fd6ee; } .v3-fp-more .v3-fp-note{ margin-top:4px; }
   .v3-fp button.go{ color:#1a1200; background:#ffb000; border-color:#ffb000; min-width:90px; }
+  /* v1.57: Share the approach (Fly panel), the shared-link note and copy box, and the armed start card (as Fly the Approach v0.6) */
+  .v3-fp button.share{ margin-right:auto; }
+  .v3-fp-shared{ margin:0 0 8px; padding:6px 8px; border:1px solid rgba(255,176,0,.45); border-radius:8px; font-size:12px; line-height:1.4; color:var(--text-primary); background:rgba(255,176,0,.08); } .v3-fp-shared b{ color:#ffb000; }
+  .v3-fp-link{ margin:6px 0; font-size:12px; color:var(--text-muted); } .v3-fp-link input{ display:block; width:100%; margin-top:4px; padding:6px 8px; border-radius:6px; border:1px solid #3a4454; background:#10141a; color:var(--text-primary); font:12px 'IBM Plex Mono', monospace; }
+  .v3-arm{ position:absolute; left:50%; top:calc(50% + 34px); transform:translateX(-50%); z-index:4; pointer-events:none; }   /* below the aircraft, which the chase view puts mid-screen */
+  .v3-arm[hidden]{ display:none; }
+  .v3-arm-box{ pointer-events:auto; text-align:center; padding:10px 16px 10px; border-radius:10px; border:1px solid var(--bezel-hi); background:rgba(22,28,36,.9); max-width:min(420px, 86vw); }
+  .v3-arm-t{ font-size:12px; color:var(--text-muted); } .v3-arm-s{ margin:2px 0 8px; font-size:13.5px; font-weight:600; color:var(--text-primary); }
+  .v3-arm button.go{ min-height:40px; min-width:130px; padding:0 18px; border-radius:8px; border:1px solid #ffb000; background:#ffb000; color:#1a1200; font:700 15px 'IBM Plex Sans', sans-serif; cursor:pointer; }
+  .v3-arm-a{ margin-top:6px; font-size:11.5px; color:var(--text-muted); } .v3-arm-a b{ color:#ffb000; }
   .v3-fbar{ position:absolute; left:8px; right:8px; bottom:8px; z-index:3; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:6px; border-radius:10px; background:rgba(10,12,16,.6); }
   .v3-fbar .v3-grp{ gap:4px; }
   /* v1.48 (Wayne): speed and view as segmented controls, as in Fly the Route */
@@ -807,7 +818,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.56</span>
+    <span class="ver mono">v1.57</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -1078,6 +1089,13 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   const LINK = (QS.get('afac') || QS.get('des') || QS.get('name')) ? { file: QS.get('afac') || '', des: (QS.get('des') || '').toUpperCase(), name: QS.get('name') || '' }
     : QS.get('icao') ? { icao: QS.get('icao').trim().toUpperCase(), rwy: (QS.get('rwy') || '').trim().toUpperCase() } : null;   // v1.50: ?icao=MMLT[&rwy=16]
   let want3d = QS.get('view') === '3d';
+  // v1.57 (Wayne, 14-Dec-2026): Share the approach, as in Fly the Approach v0.6. A link with &fly=L|R|5|3|1[&rwy=][&entry=45|mid]
+  // [&ac=low|high][&gs=75|100|125][&patw=][&final=] on top of the airstrip's own deep link (?afac=…&des=…&name=… or ?icao=…) and
+  // &view=3d opens it in 3-D with the aircraft at the start of that approach, paused, one Fly button away (View3D.preset).
+  // Nothing in it is saved on this device; the language stays the visitor's own.
+  let flyLink = LINK && !EMBED && /^[LR531]$/.test(QS.get('fly') || '') ? {
+    p: { rwy: (QS.get('rwy') || '').trim().toUpperCase().replace(/^(\d)([LRC]?)$/, '0$1$2'), kind: QS.get('fly'), entry: QS.get('entry') === 'mid' ? 'mid' : '45', ac: QS.get('ac') === 'high' ? 'high' : 'low', gs: +QS.get('gs') || 100 },
+    patw: parseFloat(QS.get('patw')), final: parseFloat(QS.get('final')) } : null;
   if (EMBED){ const n = document.getElementById('ggpNav'); if (n) n.remove(); }   // no Cmd-[ / Cmd-] (ggp-nav.js needs #ggpNav); swipe is off via data-ggp-noswipe
   // X-Plane catalog, exclusion types and vegetation presets load before the language core, so their Spanish goes in here
   if (ES){
@@ -1189,6 +1207,14 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
       $('afacEdition').innerHTML = `<a href="${esc(d.source.url)}" target="_blank" rel="noopener">${esc(ed)}</a> ` + (ES ? `(${d.source.count.toLocaleString('en-US')} aeródromos con pista o área acuática; sin helipuertos).` : `(${d.source.count.toLocaleString()} aerodromes with a runway or water area; heliports left out).`);
       $('listStatus').textContent = ES ? `${d.source.count.toLocaleString('en-US')} aeródromos de la lista de la AFAC, ${ed}.` : `${d.source.count.toLocaleString()} aerodromes from AFAC's list, ${ed}.`;
       load();          // box settings only; the search starts empty (v0.10)
+      // v1.57: a shared approach brings its pattern width and final length, and needs the pattern and visual approaches on
+      // (their terrain checks decide what Fly the approach offers); for this visit only, not saved
+      if (flyLink){
+        if (flyLink.patw >= 0.2 && flyLink.patw <= 2) $('patW').value = String(flyLink.patw);
+        if (flyLink.final >= 1 && flyLink.final <= 10) $('visLen').value = String(flyLink.final);
+        $('optPat').checked = true;
+        if (!$('optVis').checked){ $('optVis').checked = true; visChanged(); }
+      }
       fetch('data/mx-icao.json').then(r => r.json()).then(d => { ICAO = ICAO || d; }).catch(() => {});
       $('q').value = '';
       if (LINK) openLinked();               // v1.20
@@ -1493,6 +1519,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }
   function pick(r, linked){
     if (!linked) try { localStorage.setItem(LAST_KEY, JSON.stringify({ des: r.des || '', name: r.name, file: r.file || '' })); } catch(e){}
+    if (!linked){ flyLink = null; if (window.View3D && window.View3D.preset) window.View3D.preset(null); }   // v1.57: picked another airfield: drop a shared approach not yet shown
     rec = r; osm = null; geo = null; icaoMode(false); icaoSeq++;   // v1.50
     $('results').innerHTML = '';
     manualEnds = loadEnds(r);          // v0.51
@@ -1560,6 +1587,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     const a = d.airport, F = 0.3048;
     icaoSeq++;
     if (!linked) try { localStorage.setItem(LAST_KEY, JSON.stringify({ icao: a.ident })); } catch(e){}
+    if (!linked){ flyLink = null; if (window.View3D && window.View3D.preset) window.View3D.preset(null); }   // v1.57
     const oaRwys = (d.runways || []).filter(x => !x.closed && !/^H/i.test(x.le || '') && x.le_lat != null && x.he_lat != null).map((x, k) => ({
       k, id: null, a: [x.le_lat, x.le_lon], b: [x.he_lat, x.he_lon], labA: oaPad(x.le), labB: oaPad(x.he), ref: oaPad(x.le) + '/' + oaPad(x.he),
       surface: oaSurf(x.surface), surfRaw: x.surface, width: x.wid_ft ? x.wid_ft * F : null, lenFt: x.len_ft, widFt: x.wid_ft, lighted: x.lighted,
@@ -2883,11 +2911,36 @@ ${visNearHtml(e)}
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
       try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.2'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
-        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.57'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.59'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);
+    if (window.View3D.setShare) window.View3D.setShare(EMBED ? null : shareApproach);   // v1.57
     await window.View3D.open($('map3d'), d);
+    if (flyLink && rec && window.View3D.preset){ window.View3D.preset(flyLink.p); flyLink = null; }   // v1.57: a shared approach, armed once the terrain checks are in
+  }
+  // v1.57 (Wayne, 14-Dec-2026): Share the approach (the Fly panel's Share button), as in Fly the Approach v0.6. The link is this
+  // airfield's deep link (AFAC: afac / des / name; ICAO: icao) + view=3d + the Fly panel's choices; pattern width and final length
+  // only when they aren't the defaults. Share sheet where there is one, else the clipboard, else the panel shows the link.
+  async function shareApproach(fp){
+    if (!rec) return null;
+    const u = new URL(location.origin + location.pathname), q = u.searchParams;
+    if (rec.icao) q.set('icao', rec.des);
+    else { if (rec.file) q.set('afac', rec.file); if (rec.des) q.set('des', rec.des); if (rec.name) q.set('name', rec.name); }
+    q.set('view', '3d'); q.set('rwy', fp.rwy); q.set('fly', fp.kind);
+    if (/^[LR]$/.test(fp.kind)) q.set('entry', fp.entry === 'mid' ? 'mid' : '45');
+    q.set('ac', fp.ac); q.set('gs', String(fp.gs));
+    if (Math.abs(patW() - 0.75) > 0.001) q.set('patw', String(patW()));
+    const fl = parseFloat($('visLen').value); if (fl && Math.abs(fl - 5) > 0.001) q.set('final', String(fl));
+    const url = u.toString(), kind = fp.kind === 'L' ? tx('left traffic', 'circuito por la izquierda') : fp.kind === 'R' ? tx('right traffic', 'circuito por la derecha') : tx(`${fp.kind} NM straight-in`, `directa desde ${fp.kind} NM`);
+    const where = rec.des || rec.name || '';
+    const title = tx(`Fly the approach: ${where} RWY ${fp.rwy}, ${kind}`, `Volar la aproximación: ${where} RWY ${fp.rwy}, ${kind}`);
+    if (navigator.share){
+      try { await navigator.share({ title, url }); return { how: 'sheet', url }; }
+      catch (err){ if (err && err.name === 'AbortError') return { how: 'cancel', url }; }
+    }
+    try { await navigator.clipboard.writeText(url); return { how: 'copied', url }; } catch (err){}
+    return { how: 'show', url };
   }
   // v1.12: the key covers the tab and the X-Plane layout too; on the same runway View3D only redraws its overlays
   const k3d = d => visKey() + '|' + visOn() + '|' + $('optPat').checked + '|' + (visReady() ? 'v' : '') + '|' + JSON.stringify(d.xp) + '|' + JSON.stringify(d.rwys) + '|' + JSON.stringify(d.gate) + '|' + JSON.stringify(d.pattern && d.pattern.legs) + '|' + (d.obstacles || []).length;

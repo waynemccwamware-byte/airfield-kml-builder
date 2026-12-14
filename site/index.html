@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips for your EFB and Sim v1.60 (14-Dec-2026, Wayne; from Fly the Approach v0.10): FAA obstacle service failures outside Mexico shown as failed and retried, not as "none"; obstacles.js v1.5. -->
 <!-- Mexican Airstrips for your EFB and Sim v1.59 (14-Dec-2026, Wayne; from Fly the Approach v0.9): a Glidepath setting beside Final length — Published (the FAA's visual glide path angle and TCH per runway end where the app has FAA data; otherwise 3.00° / 50 ft) or 3.0 / 3.5 / 4.0 / 4.5°. Paths aim at the landing (displaced) threshold where OurAirports lists one; the clearance surface stays 1° below the path; visual-approach checks, map, 3-D, pack fixes, pattern finals and Fly the approach follow it (view3d.js v1.64). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.58 (14-Dec-2026, via Netlify preview, Wayne; from Fly the Approach v0.8): obstacles for any airport the FAA covers (FAA DOF through ADDS, netlify/functions/adds.js; Mexico merged with the weekly Daily-DOF file), drawn in 3-D by FAA type with paint and lights from the FAA codes, wires between pylons; distance symbols and labels only for obstacles within 0.2 NM and 200 ft of the finals / pattern (closest 3 labeled); fuller FAA tooltips (shared site/obstacles.js v1.4, view3d.js v1.63). -->
 <!-- Mexican Airstrips for your EFB and Sim v1.57 (14-Dec-2026, Wayne): Share the approach in the Fly panel, as in Fly the Approach v0.6/v0.7; a shared link opens the airstrip in 3-D at the start of the approach, paused, ready to fly (view3d.js v1.59). -->
@@ -75,7 +76,7 @@
 <script>window.L || document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');</script>
 <!-- NOAA World Magnetic Model WMM-2025 via geomagnetism 0.2.0 (Apache-2.0), bundled: vendor/wmm.js (v0.18) -->
 <script src="vendor/wmm.js"></script>
-<script src="obstacles.js?v=1.4"></script>   <!-- v1.58: shared FAA obstacles (data, tooltips, 3-D models); App Conventions §3k -->
+<script src="obstacles.js?v=1.5"></script>   <!-- v1.58: shared FAA obstacles (data, tooltips, 3-D models); App Conventions §3k -->
 <script src="xplane.js"></script>
 <script src="vendor/polygon-clipping.umd.min.js"></script>
 <script src="veg.js"></script>
@@ -821,7 +822,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.59</span>
+    <span class="ver mono">v1.60</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -2531,7 +2532,13 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     obsLoading = GGP_OBS.load({ lat: c[0], lon: c[1], nm: 13, proxy: '/.netlify/functions/adds', file: 'data/mx-obstacles.json',
         fileArea: (la, lo) => la < 33.5 && la > 13.5 && lo > -118.5 && lo < -86 })
       .catch(() => ({ rows:[], failed:true }))
-      .then(r => { if (obsKey !== k) return; OBS = r; obsLoading = null; if (geo) { draw(); refresh3d(); } });
+      .then(r => { if (obsKey !== k) return;
+        // v1.60 (Wayne, KSAN showed "none" when the FAA service hadn't answered): outside Mexico a reply with only the Mexico file's
+        // rows is a failed load; shown as one and retried in 20 s
+        if (r.failed || (r.addsFailed && obsCountry() !== 'MX')){ OBS = { ...r, rows: [], failed: true };
+          setTimeout(() => { if (obsKey === k && OBS && OBS.failed){ obsKey = null; loadObs(); } }, 20000); }
+        else OBS = r;
+        obsLoading = null; if (geo) { draw(); refresh3d(); } });
     return obsLoading;
   }
   // obstacles within OBS_NM of the runway midpoint, nearest first, with distance and true bearing from it
@@ -2573,7 +2580,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   function obsCountry(){ /* AFAC airstrips are Mexican */ if (rec && !rec.icao) return 'MX'; if (rec && rec.country) return String(rec.country).toUpperCase(); const r = OBS && OBS.rows && OBS.rows[0]; return r && r.country || 'US'; }
   function obsNoteHtml(list){
     if (!OBS) return obsKey ? tx('<b>Obstacles:</b> loading the FAA list…', '<b>Obstáculos:</b> cargando la lista de la FAA…') : '';
-    if (OBS.failed) return tx('<b>Obstacles:</b> the FAA obstacle list didn\'t load, so none are shown or counted in the terrain checks. That says nothing about whether there are any.', '<b>Obstáculos:</b> la lista de obstáculos de la FAA no cargó, así que no se muestra ninguno ni se cuenta en la revisión de terreno. Eso no indica si los hay o no.');
+    if (OBS.failed) return tx('<b>Obstacles:</b> the FAA obstacle service didn\'t answer, so none are shown or counted in the terrain checks (retrying in a moment). That says nothing about whether there are any.', '<b>Obstáculos:</b> el servicio de obstáculos de la FAA no respondió, así que no se muestra ninguno ni se cuenta en la revisión de terreno (se reintenta en un momento). Eso no indica si los hay o no.');
     const n = list.length, hi = n ? list.reduce((m, o) => o.msl > m.msl ? o : m) : null, lg = ES ? 'es' : 'en';
     const when = [OBS.edited ? tx(`FAA ADDS data edited ${fmtDate(OBS.edited, lg)}`, `datos FAA ADDS editados el ${fmtDate(OBS.edited, lg)}`) : '',
       OBS.checked ? tx(`FAA Daily DOF for Mexico checked ${fmtDate(OBS.checked, lg)}`, `Daily DOF de la FAA para México revisado el ${fmtDate(OBS.checked, lg)}`) : ''].filter(Boolean).join('; ');

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- v1.71 (15-Dec-2026, Wayne; from Fly the Approach v0.22, "no stutter at all on iOS"): simple 3-D trees and bushes (shared site/trees.js v0.7), placed from the imagery, looking like the airstrip's vegetation region (the same preset as the X-Plane vegetation: AFAC state, highlands from 1,400 m); ?trees=0 turns them off (view3d.js v1.73). -->
 <!-- v1.70 (15-Dec-2026, Wayne, SQA: buildings gone since v1.69): view3d.js v1.72 restores the line that adds the buildings to the scene (v1.71 had commented it out by mistake). -->
 <!-- v1.69 (15-Dec-2026, Wayne; from Fly the Approach v0.20): buildings on the ground as drawn — heights from the high side of each footprint, lift 1.2 m (buildings.js v1.2, view3d.js v1.71). -->
 <!-- v1.68 (15-Dec-2026, Wayne; from Fly the Approach v0.19): ramps and taxiways no longer painted over the imagery in tan at 55% — faint tint, thin edge lines, yellow taxiway centerlines; no buildings on runway pavement (view3d.js v1.70, buildings.js v1.1). -->
@@ -86,7 +87,8 @@
 <script>window.L || document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');</script>
 <!-- NOAA World Magnetic Model WMM-2025 via geomagnetism 0.2.0 (Apache-2.0), bundled: vendor/wmm.js (v0.18) -->
 <script src="vendor/wmm.js"></script>
-<script src="buildings.js?v=1.2"></script>   <!-- v1.66: shared 3-D buildings (types, roofs, facades) -->
+<script src="buildings.js?v=1.2"></script>
+<script src="trees.js?v=0.7"></script>   <!-- v1.71: shared 3-D trees -->   <!-- v1.66: shared 3-D buildings (types, roofs, facades) -->
 <script src="obstacles.js?v=1.6"></script>   <!-- v1.58: shared FAA obstacles (data, tooltips, 3-D models); App Conventions §3k -->
 <script src="xplane.js"></script>
 <script src="vendor/polygon-clipping.umd.min.js"></script>
@@ -833,7 +835,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.70</span>
+    <span class="ver mono">v1.71</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -2989,6 +2991,7 @@ ${visNearHtml(e)}
       rwys: Ly.rwyPolys.map(x => ({ poly: x.poly, color: x.C.rwy, labA: x.rw.labA || '', labB: x.rw.labB || '', paved: x.C === SURF.asphalt || x.C === SURF.concrete,   // v1.53: painted markings
         elevA: x.rw.elevAFt != null ? x.rw.elevAFt * 0.3048 : null, elevB: x.rw.elevBFt != null ? x.rw.elevBFt * 0.3048 : null })),   // v1.53: published end elevations (OurAirports) pin the graded profile aprons: Ly.aprons.map(x => x.pts), taxi: Ly.taxi.map(t => ({ pts: t.pts, closed: !!t.closed })),
       hangars: Ly.hangars.map(x => x.pts), satZ: sat || 18, xp,
+      vegRegion: (() => { try { return rec && rec.state ? xpVegPreset() : null; } catch (e){ return null; } })(),   // v1.71: trees in 3-D take the airstrip's vegetation region (as for X-Plane)
       // v1.33: FAA obstacles within 10 NM, drawn as striped towers to their AGL height
       obstacles: obsNear().map(o => ({ id:o.id, lat:o.lat, lon:o.lon, agl:o.agl, msl:o.msl, type:o.type, typeName:obsType(o.type), light:o.light, mark:o.mark, qty:o.qty })),   // v1.58: FAA type and codes for the shared 3-D models
       // v1.25: for Fly the approach: TPA (AFAC elevation + 1,000 ft, else the terrain model's) and the pattern width
@@ -3010,7 +3013,7 @@ ${visNearHtml(e)}
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
       try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.2'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
-        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.72'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.73'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

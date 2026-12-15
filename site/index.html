@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- v1.67 (15-Dec-2026, Wayne, KSMO in Fly the Approach: OSM "HTTP 400"): osm.js v0.11 and the direct fallback shrink the OSM box 1.5 → 1.0 → 0.6 km when OSM says it holds over 50,000 nodes. -->
 <!-- v1.66 (15-Dec-2026, Wayne): building types in 3-D — shared site/buildings.js v1.0 (FEMA USA Structures types for US airports, OSM building tags, else size and shape), pitched roofs and facades by type; FAA buildings on a footprint raise it to the FAA height and lose their office box (obstacles.js v1.6, view3d.js v1.69; copied from Fly the Approach v0.17). -->
 <!-- v1.65 (14-Dec-2026, Wayne): sharper short finals, z17 imagery on z14 terrain from each threshold out to about 1 NM (view3d.js v1.68, shared with Fly the Approach v0.16). -->
 <!-- v1.64 (14-Dec-2026, Wayne): 3-D labels a fixed 18 px tall on screen in any window (view3d.js v1.67, shared with Fly the Approach). -->
@@ -829,7 +830,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.66</span>
+    <span class="ver mono">v1.67</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -1916,8 +1917,14 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   }
 
   // same as the server function's first source: OSM's main API, a ~3 km box, aeroway features only
+  // v0.18 / v1.67 (15-Dec-2026, Wayne, KSMO): OSM refuses (HTTP 400) a box with more than 50,000 nodes; shrink and ask again
   async function osmApiDirect(lat, lon){
-    const dLat = 0.0135, dLon = 0.0135 / Math.cos(rad(lat));
+    let err;
+    for (const km of [1.5, 1.0, 0.6]){ try { return await osmApiBox(lat, lon, km); } catch (e){ err = e; if (!/HTTP 400/.test(e.message)) break; } }
+    throw err;
+  }
+  async function osmApiBox(lat, lon, km){
+    const dLat = km / 111.1, dLon = dLat / Math.cos(rad(lat));
     const bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map(v => v.toFixed(5)).join(',');
     const c = new AbortController(), timer = setTimeout(() => c.abort(), 20000);
     try {

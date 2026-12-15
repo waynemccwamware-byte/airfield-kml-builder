@@ -2991,7 +2991,7 @@ ${visNearHtml(e)}
       rwys: Ly.rwyPolys.map(x => ({ poly: x.poly, color: x.C.rwy, labA: x.rw.labA || '', labB: x.rw.labB || '', paved: x.C === SURF.asphalt || x.C === SURF.concrete,   // v1.53: painted markings
         elevA: x.rw.elevAFt != null ? x.rw.elevAFt * 0.3048 : null, elevB: x.rw.elevBFt != null ? x.rw.elevBFt * 0.3048 : null })),   // v1.53: published end elevations (OurAirports) pin the graded profile aprons: Ly.aprons.map(x => x.pts), taxi: Ly.taxi.map(t => ({ pts: t.pts, closed: !!t.closed })),
       hangars: Ly.hangars.map(x => x.pts), satZ: sat || 18, xp,
-      vegRegion: (() => { try { return rec && rec.state ? xpVegPreset() : null; } catch (e){ return null; } })(),   // v1.71: trees in 3-D take the airstrip's vegetation region (as for X-Plane)
+      vegRegion: (() => { try { return rec && rec.state && !document.documentElement.classList.contains('icao') ? xpVegPreset() : null; } catch (e){ return null; } })(),   /* AFAC airstrips only; ICAO previews use the general rule */   // v1.71: trees in 3-D take the airstrip's vegetation region (as for X-Plane)
       // v1.33: FAA obstacles within 10 NM, drawn as striped towers to their AGL height
       obstacles: obsNear().map(o => ({ id:o.id, lat:o.lat, lon:o.lon, agl:o.agl, msl:o.msl, type:o.type, typeName:obsType(o.type), light:o.light, mark:o.mark, qty:o.qty })),   // v1.58: FAA type and codes for the shared 3-D models
       // v1.25: for Fly the approach: TPA (AFAC elevation + 1,000 ft, else the terrain model's) and the pattern width

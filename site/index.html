@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- v1.72 (15-Dec-2026, via Netlify preview, Wayne; LGY and SRV): airstrip checks — shared site/airstrip-checks.js v1.0 (also in Planning Emergency Airstrips). Reviewed corrections (site/data/corrections.json, keyed by AFAC permit file, applied only while AFAC still lists the values they replace; LGY position, SRV heading to start) come before OpenStreetMap and the AFAC starter runway; your own runway ends still come first. Alert box above the map: correction applied, "possible position error" when OurAirports is more than 350 m from AFAC's point (site/data/mx-oa-points.json, tools/checks/build_oa_points.py), and "runway heading is an estimate" for starter runways (AFAC's numbers were 10°+ off OpenStreetMap at 19% of 176 airstrips checked). "Place runway on imagery" switches to Satellite, zooms in and opens Edit runway ends; "Send this fix for review" emails Wayne the ends you placed as a proposed entry. Embed mode (Planning Emergency Airstrips' Preview) now shows the box and Edit runway ends, and tells the parent page the ends you placed (postMessage ggp-mxa-runway) so its ForeFlight pack uses them. -->
 <!-- v1.71 (15-Dec-2026, Wayne; from Fly the Approach v0.22, "no stutter at all on iOS"): simple 3-D trees and bushes (shared site/trees.js v0.7), placed from the imagery, looking like the airstrip's vegetation region (the same preset as the X-Plane vegetation: AFAC state, highlands from 1,400 m); ?trees=0 turns them off (view3d.js v1.73). -->
 <!-- v1.70 (15-Dec-2026, Wayne, SQA: buildings gone since v1.69): view3d.js v1.72 restores the line that adds the buildings to the scene (v1.71 had commented it out by mistake). -->
 <!-- v1.69 (15-Dec-2026, Wayne; from Fly the Approach v0.20): buildings on the ground as drawn — heights from the high side of each footprint, lift 1.2 m (buildings.js v1.2, view3d.js v1.71). -->
@@ -88,6 +89,7 @@
 <!-- NOAA World Magnetic Model WMM-2025 via geomagnetism 0.2.0 (Apache-2.0), bundled: vendor/wmm.js (v0.18) -->
 <script src="vendor/wmm.js"></script>
 <script src="buildings.js?v=1.2"></script>
+<script src="airstrip-checks.js?v=1.0"></script>   <!-- v1.72: shared airstrip checks -->
 <script src="trees.js?v=0.7"></script>   <!-- v1.71: shared 3-D trees -->   <!-- v1.66: shared 3-D buildings (types, roofs, facades) -->
 <script src="obstacles.js?v=1.6"></script>   <!-- v1.58: shared FAA obstacles (data, tooltips, 3-D models); App Conventions §3k -->
 <script src="xplane.js"></script>
@@ -247,6 +249,14 @@
   .checks li::before{ content:'●'; position:absolute; left:0; top:4px; font-size:10px; color:var(--text-muted); }
   .checks li.ok::before{ color:var(--teal); }
   .checks li.warn::before{ color:var(--alert); }
+  /* v1.72: airstrip checks box above the preview map */
+  .chk-box{ margin:0 0 8px; padding:7px 10px; border:1px solid var(--amber); border-radius:8px; background:rgba(245,166,35,.07); font-size:12.5px; line-height:1.5; }
+  .chk-box p{ margin:0 0 4px; }
+  .chk-box p.ok{ border-left:3px solid var(--teal); padding-left:7px; }
+  .chk-box p.warn{ border-left:3px solid var(--alert); padding-left:7px; }
+  .chk-box p.info{ border-left:3px solid var(--text-muted); padding-left:7px; }
+  .chk-box .actions{ margin-top:6px; }
+  .chk-box a.btn{ text-decoration:none; }
   .checks li.info::before{ color:var(--amber); }
 
   /* collapsible steps (v0.12): the head stays, everything else hides */
@@ -817,7 +827,7 @@ html.icao #stepRec .lang, html.icao #lnkRobrc{ display:none !important; }
 html.embed body{ padding:6px 8px !important; }
 html.embed .ggp-nav-row, html.embed .title-row, html.embed .purpose-line, html.embed .web-note, html.embed .es-beta,
 html.embed .ggp-footer, html.embed .ggp-fab-wrap, html.embed .step:not(#stepOut), html.embed #stepOut .step-num, html.embed #stepOut h2,
-html.embed .fine, html.embed #btnPick, html.embed #btnResetEnds, html.embed #editHint, html.embed #undoLine, html.embed #stepOut .seg, html.embed #paneEFB, html.embed #paneXP{ display:none !important; }
+html.embed .fine, html.embed #stepOut .seg, html.embed #paneEFB, html.embed #paneXP{ display:none !important; }
 html.embed #stepOut:not([hidden]){ display:block; padding:0; background:none; border:0; box-shadow:none; }
 html.embed #stepOut:has(#map3d:not([hidden]) .v3-cau:not([hidden])) .embed-note{ display:none; }   /* the 3-D view shows its own Advisory only banner when it has visual approaches */
 html.embed .embed-note{ display:block; margin:0 0 6px; padding:5px 10px; border-radius:6px; background:var(--amber); color:#111; font-size:12.5px; }
@@ -835,7 +845,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.71</span>
+    <span class="ver mono">v1.72</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -924,6 +934,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         <p class="hint icao-only" data-es="Aeropuerto OACI: solo vista previa (ForeFlight, Garmin Pilot y X-Plane ya lo tienen). El circuito usa los valores de esta app; en un aeropuerto controlado vuela el circuito que asigne el ATC o el publicado.">ICAO airport: preview only (ForeFlight, Garmin Pilot and X-Plane already have it). The pattern uses this app's defaults; at a controlled airport, fly the circuit ATC assigns or the published one.</p>
         <p class="embed-note afac-only" data-es="<b>Solo orientativo</b> · para conciencia situacional · no apto para navegación. Pista, circuito y aproximaciones visuales calculados con datos de la AFAC, OpenStreetMap y un modelo de terreno."><b>Advisory only</b> · for situational awareness · not for navigation. Runway, pattern and visual approaches worked out from AFAC, OpenStreetMap and a terrain model.</p>
         <p class="embed-note icao-only" data-es="<b>Solo orientativo</b> · para conciencia situacional · no apto para navegación. Pistas de OurAirports; circuito con los valores de esta app (en un aeropuerto controlado, sigue al ATC y el circuito publicado); aproximaciones visuales con un modelo de terreno."><b>Advisory only</b> · for situational awareness · not for navigation. Runways from OurAirports; pattern to this app's defaults (at a controlled airport, follow ATC and the published circuit); visual approaches from a terrain model.</p>
+        <div class="chk-box" id="chkBox" hidden></div>
         <div class="map" id="map" role="region" aria-label="Preview map of the airfield KML" data-es-aria-label="Mapa de vista previa del KML del aeródromo"></div>
         <div class="map3d" id="map3d" hidden role="region" aria-label="3-D view of the airstrip"></div>
         <div class="actions"><button class="btn primary" id="btn3d" type="button" data-es="Vista 3-D">3-D view</button><button class="btn primary" id="btnFly" type="button" data-es="Volar la aproximación">Fly the approach</button><button class="btn" id="btnPick" type="button" data-es="Editar extremos de pista">Edit runway ends</button><button class="btn" id="btnResetEnds" type="button" hidden data-es="Restablecer extremos">Reset runway ends</button><div class="rwy-sel" id="rwySel" hidden></div><!-- v1.50: ICAO airports with two or more runways; v1.54 in the button row, right of Fly the approach (Wayne) --></div>
@@ -2050,11 +2061,14 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     const r = rec, checks = [];
     const add = (cls, html) => checks.push(`<li class="${cls}">${html}</li>`);
     const P = r.lat != null ? [r.lat, r.lon] : null;
-    let runways = [];
+    let runways = [], corEnds = null;
 
     if (manualEnds){
       runways = [{ a:manualEnds[0], b:manualEnds[1], ref:'', surface:'', width:null, manual:true }];
       add('info', tx('Runway from the ends you placed. Drag either amber end on the map to adjust it.', 'Pista a partir de los extremos que colocaste. Arrastra cualquiera de los extremos ámbar en el mapa para ajustarla.'));
+    } else if ((corEnds = window.GGP_CHECKS && GGP_CHECKS.ends(r))){   // v1.72: reviewed correction (site/data/corrections.json)
+      runways = [{ a:corEnds[0], b:corEnds[1], ref:'', surface:'', width:null, corrected:true, id:null }];
+      add('ok', tx('Runway from GeezerGeek Pilot\'s reviewed correction (details above the map). Edit runway ends still lets you place your own.', 'Pista de la corrección revisada de GeezerGeek Pilot (detalles arriba del mapa). Con Editar extremos de pista aún puedes colocar los tuyos.'));
     } else if (osm && osm.runways.length){
       runways = osm.runways.slice();
       if (P) runways.sort((x, y) => Math.abs(track(x.a, x.b, P).cross) - Math.abs(track(y.a, y.b, P).cross));
@@ -2130,15 +2144,20 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
         : (prim ? tx('OpenStreetMap has no ramp or taxiways mapped here. The KML will have the runway only.', 'OpenStreetMap no tiene plataforma ni calles de rodaje aquí. El KML tendrá solo la pista.') : tx('OpenStreetMap has no ramp or taxiways mapped here either. Use "Edit runway ends" (step 4) to draw the runway from the satellite view.', 'OpenStreetMap tampoco tiene plataforma ni calles de rodaje aquí. Usa "Editar extremos de pista" (paso 4) para dibujar la pista desde la vista de satélite.')));
     }
 
+    // v1.72: shared airstrip checks (corrections, OurAirports position, starter-heading caution)
+    const chkSrc = !prim ? '' : manualEnds ? 'pilot' : prim.corrected ? 'correction' : prim.starter ? 'starter' : 'osm';
+    const gn = window.GGP_CHECKS && GGP_CHECKS.ready ? GGP_CHECKS.notes(r, { es:ES, source:chkSrc }) : [];
+    checks.unshift(...gn.filter(n => n.key !== 'est').map(n => `<li class="${n.cls}">${n.html}</li>`));
+    chkRender(gn, chkSrc);
     $('checks').innerHTML = checks.join('');
     {
       const warn = checks.some(c => c.startsWith('<li class="warn"'));
       const bits = [];
-      if (prim) bits.push(manualEnds ? tx('Runway from your ends', 'Pista con tus extremos') : (prim.starter ? tx('Starter runway from AFAC figures: drag the ends to fit', 'Pista inicial con cifras de la AFAC: arrastra los extremos para ajustarla') : tx('Runway from OpenStreetMap', 'Pista de OpenStreetMap')));
+      if (prim) bits.push(manualEnds ? tx('Runway from your ends', 'Pista con tus extremos') : prim.corrected ? tx('Corrected runway (reviewed)', 'Pista corregida (revisada)') : (prim.starter ? tx('Starter runway from AFAC figures: drag the ends to fit', 'Pista inicial con cifras de la AFAC: arrastra los extremos para ajustarla') : tx('Runway from OpenStreetMap', 'Pista de OpenStreetMap')));
       else bits.push(tx('No runway yet', 'Aún sin pista'));
       if (prim && r.len_m && !prim.starter) bits.push(`${tx('length', 'longitud')} ${((dist(prim.a, prim.b) - r.len_m) / r.len_m * 100 >= 0 ? '+' : '')}${((dist(prim.a, prim.b) - r.len_m) / r.len_m * 100).toFixed(1)}% ${tx('vs AFAC', 'contra AFAC')}`);
       if (osm) bits.push(osm.aprons.length + osm.taxi.length ? tx('ramp/taxiways mapped', 'plataforma/rodajes en el mapa') : tx('no ramp mapped', 'sin plataforma en el mapa'));
-      const sb = [prim ? (manualEnds ? tx('Your ends', 'Tus extremos') : (prim.starter ? tx('Starter: drag ends', 'Inicial: arrastra') : 'OSM')) : tx('No runway', 'Sin pista')];   // v0.97 phone card
+      const sb = [prim ? (manualEnds ? tx('Your ends', 'Tus extremos') : prim.corrected ? tx('Corrected', 'Corregida') : (prim.starter ? tx('Starter: drag ends', 'Inicial: arrastra') : 'OSM')) : tx('No runway', 'Sin pista')];   // v0.97 phone card
       if (prim && r.len_m && !prim.starter) sb[0] += ` ${((dist(prim.a, prim.b) - r.len_m) / r.len_m * 100 >= 0 ? '+' : '')}${((dist(prim.a, prim.b) - r.len_m) / r.len_m * 100).toFixed(1)}%`;
       if (osm) sb.push(osm.aprons.length + osm.taxi.length ? tx('ramp', 'plataforma') : tx('no ramp', 'sin plataforma'));
       if (warn) sb.push(tx('check', 'revisar'));
@@ -2148,6 +2167,8 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     const rf = $('lnkRefresh'); if (rf) rf.addEventListener('click', e => { e.preventDefault(); fetchOsm(true); });
     geoMsg('', '');
     geo = prim ? { runways, prim } : null;
+    // v1.72: tell Planning Emergency Airstrips (parent of the Preview pop-up) which runway ends the pilot placed, so its pack uses them
+    if (EMBED && window.parent !== window && r.file) try { window.parent.postMessage({ type:'ggp-mxa-runway', v:1, file:r.file, ends: manualEnds ? manualEnds.map(p => [p[0], p[1]]) : null }, '*'); } catch(e){}
     // v0.51: an imported apt.dat's runway replaces the app's only if it's really different (more than a few meters)
     if (pendingEnds && prim){
       const pe = pendingEnds; pendingEnds = null;
@@ -2378,7 +2399,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     if (!geo){ if ($('obsNote')) $('obsNote').hidden = true; obsList2d = []; if (obsLayer2d) obsLayer2d.clearLayers(); drawPointOnly(); return; }
     setOut(true); gpOptLabel();
     const Ly = layers(), pr = geo.prim, b = brg(pr.a, pr.b);
-    $('btnResetEnds').hidden = !manualEnds || EMBED;   // v1.29
+    $('btnResetEnds').hidden = !manualEnds;   // v1.29; v1.72: in embed too (runway ends are editable in the Preview pop-up)
     if (!vis || vis.key !== visKey()) visUpdate();   // v0.67; v1.27: worked out even with the box off, so Fly the approach can grey out finals that fail it
     if ($('optPat').checked && (!patChk || patChk.key !== patKey())) patUpdate();   // v1.27
     if ($('patNote')){ const h = patNoteHtml(); $('patNote').innerHTML = h; $('patNote').hidden = !h; }
@@ -2494,6 +2515,33 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     if (fitFor !== key){ fitFor = key; map.setView([rec.lat, rec.lon], 15); }
   }
 
+  // v1.72: airstrip checks box above the map (shared site/airstrip-checks.js): what needs a look, and the two actions
+  function chkRender(gn, source){
+    const box = $('chkBox'); if (!box) return;
+    if (!rec || rec.icao){ box.hidden = true; box.innerHTML = ''; return; }
+    const show = gn.filter(n => n.cls === 'warn' || n.key === 'cor');
+    let h = show.map(n => `<p class="${n.cls}">${n.html}</p>`).join('');
+    if (source === 'pilot') h += `<p class="info">${tx('<b>Runway from the ends you placed.</b> Saved on this device and used in the ForeFlight / Garmin Pilot pack' + (EMBED ? ' and by Planning Emergency Airstrips' : '') + '.', '<b>Pista con los extremos que colocaste.</b> Guardada en este dispositivo y usada en el paquete de ForeFlight / Garmin Pilot' + (EMBED ? ' y por Planeación de pistas de emergencia' : '') + '.')}</p>`;
+    const btns = [];
+    if (source !== 'pilot' && (source === 'starter' || show.some(n => n.cls === 'warn'))) btns.push(`<button class="btn" type="button" data-chk="place">${tx('Place runway on imagery', 'Colocar la pista en la imagen')}</button>`);
+    if (source === 'pilot' && manualEnds && window.GGP_CHECKS) btns.push(`<a class="btn" href="${esc(GGP_CHECKS.suggestMail(rec, manualEnds, 'Mexican Airstrips v1.72'))}">${tx('Send this fix for review', 'Mandar esta corrección para revisión')}</a>`);
+    box.innerHTML = h + (btns.length ? `<div class="actions">${btns.join('')}</div>` : '');
+    box.hidden = !box.innerHTML;
+  }
+  function placeOnImagery(){
+    if (in3d) set3d(false);
+    if (!ensureMap()) return;
+    if (baseLayers && baseLayers.Satellite && !map.hasLayer(baseLayers.Satellite)){ Object.values(baseLayers).forEach(l => { if (map.hasLayer(l)) map.removeLayer(l); }); baseLayers.Satellite.addTo(map); map.fire('baselayerchange', { name:'Satellite', layer:baseLayers.Satellite }); }
+    const pts = [];
+    if (geo && geo.prim) pts.push(geo.prim.a, geo.prim.b);
+    if (rec.lat != null) pts.push([rec.lat, rec.lon]);
+    const o = window.GGP_CHECKS && GGP_CHECKS.oa(rec); if (o && o.m > GGP_CHECKS.OA_ALERT_M) pts.push([o.lat, o.lon]);
+    if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom:17 });
+    if (!editEnds) setEdit(true);
+    $('map').scrollIntoView({ behavior:'smooth', block:'center' });
+  }
+  $('chkBox').addEventListener('click', e => { const b = e.target.closest('[data-chk="place"]'); if (b) placeOnImagery(); });
+
   // tap two points on the map = the runway ends
   let picking = 0, pickA = null, editEnds = false;
   // v0.75: one "Edit runway ends" button (was "Mark runway ends on the map"): unlocks the handles and lets two taps place
@@ -2552,6 +2600,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     const items = [
       (ES ? `<b>Nombre, punto de referencia, elevación, números de pista, longitud, ancho, superficie, permiso:</b> ${afac}. Es la misma lista oficial que usa <a href="https://airports.robrc.net/?q=${encodeURIComponent(r.des || r.name)}&vigente=&view=map" target="_blank" rel="noopener">airports.robrc.net</a> (esta app la lee directo de gob.mx, sin las correcciones de robrc).` : `<b>Name, reference point, elevation, runway numbers, length, width, surface, permit:</b> ${afac}. It's the same official list <a href="https://airports.robrc.net/?q=${encodeURIComponent(r.des || r.name)}&vigente=&view=map" target="_blank" rel="noopener">airports.robrc.net</a> uses (this app reads it straight from gob.mx, without robrc's corrections).`),
       manualEnds ? (ES ? `<b>Posición y dirección de la pista:</b> los extremos que colocaste (tocados, arrastrados o capturados). Ancho de la AFAC (${r.wid_m ?? 15} m).` : `<b>Runway position and direction:</b> the runway ends you placed (tapped, dragged or typed). Width from AFAC (${r.wid_m ?? 15} m).`)
+        : pr.corrected ? (ES ? `<b>Posición y dirección de la pista:</b> corrección revisada de GeezerGeek Pilot (site/data/corrections.json), medida sobre imágenes de satélite. Ancho de la AFAC (${r.wid_m ?? 15} m).` : `<b>Runway position and direction:</b> GeezerGeek Pilot's reviewed correction (site/data/corrections.json), measured on satellite imagery. Width from AFAC (${r.wid_m ?? 15} m).`)
         : pr.starter ? (ES ? `<b>Posición y dirección de la pista:</b> una línea inicial con las cifras de la AFAC, centrada en el punto de la AFAC, ${esc(pr.note)} (WMM-2025 de NOAA mediante la biblioteca geomagnetism), con la longitud y el ancho de la AFAC. Arrastra los extremos a la pista para que ajuste mejor.` : `<b>Runway position and direction:</b> a starter line from AFAC's figures, centered on AFAC's point, ${esc(pr.note)} (NOAA WMM-2025 via the geomagnetism library), AFAC's length and width. Drag the ends onto the airstrip for a better fit.`)
         : `<b>${tx('Runway position and direction:', 'Posición y dirección de la pista:')}</b> OpenStreetMap ${osmWay(pr.id)}${geo.runways.length > 1 ? ` (+${geo.runways.length - 1} ${tx('more', 'más')}: ${geo.runways.slice(1).map(x => osmWay(x.id)).join(', ')})` : ''}. ${tx('Width from', 'Ancho de')} ${r.wid_m ? 'AFAC' : (pr.width ? 'OpenStreetMap' : tx('a 15 m default', 'un valor por defecto de 15 m'))} (${Math.round(pr.width)} m).`,
       !osm ? tx('<b>Ramp, taxiways:</b> not loaded (OpenStreetMap didn\'t answer).', '<b>Plataforma, calles de rodaje:</b> no cargadas (OpenStreetMap no respondió).')
@@ -3059,6 +3108,7 @@ ${visNearHtml(e)}
     const point = (name, pt, descr) => `<Placemark><name>${esc(name)}</name>${descr ? `<description><![CDATA[${descr}]]></description>` : ''}<styleUrl>#lbl</styleUrl><Point><coordinates>${c([pt])}</coordinates></Point></Placemark>`;
     const st = (id, lineHex, lineA, w, fillHex, fillA) => `<Style id="${id}"><LineStyle><color>${kmlColor(lineHex, lineA)}</color><width>${w}</width></LineStyle>${fillHex ? `<PolyStyle><color>${kmlColor(fillHex, fillA)}</color></PolyStyle>` : '<PolyStyle><fill>0</fill></PolyStyle>'}</Style>`;
     const src = manualEnds ? tx('runway ends placed by the user on satellite imagery', 'extremos de pista colocados por el usuario sobre imágenes de satélite') + (osm && (osm.aprons.length || osm.taxi.length) ? tx('; ramp and taxiways © OpenStreetMap contributors (ODbL)', '; plataforma y calles de rodaje © colaboradores de OpenStreetMap (ODbL)') : '')
+      : pr.corrected ? tx('runway from GeezerGeek Pilot\'s reviewed correction, measured on satellite imagery (AFAC\'s listed figures differ)', 'pista de la corrección revisada de GeezerGeek Pilot, medida sobre imágenes de satélite (las cifras de la AFAC difieren)')
       : pr.starter ? (ES ? `pista estimada con el punto, los números de pista y la longitud de la AFAC y la variación magnética WMM-2025 (${pr.note}); no revisada contra imágenes` : `runway estimated from AFAC's point, runway numbers and length with WMM-2025 magnetic variation (${pr.note}); not checked against imagery`)
       : tx('runway, ramp, taxiway and hangar shapes © OpenStreetMap contributors (ODbL)', 'formas de pista, plataforma, calles de rodaje y hangares © colaboradores de OpenStreetMap (ODbL)');
     const len = Math.round(dist(pr.a, pr.b));
@@ -3161,8 +3211,8 @@ ${visNearHtml(e)}
   // v0.50: the ForeFlight waypoint sits midway between the primary runway's ends, as the pilot has them (marked or dragged
   // ends, else OpenStreetMap, else the AFAC starter runway) — not on AFAC's listed point, which is sometimes well off (Wayne)
   const wpPoint = () => geo && geo.prim ? [(geo.prim.a[0] + geo.prim.b[0]) / 2, (geo.prim.a[1] + geo.prim.b[1]) / 2] : refPoint();
-  const wpSrc = () => ES ? (!geo || !geo.prim ? 'punto de referencia de la AFAC' : geo.prim.manual ? 'mitad entre los extremos de pista que pusiste' : geo.prim.starter ? 'mitad de la pista inicial con las cifras de la AFAC' : 'mitad de la pista de OpenStreetMap')
-    : !geo || !geo.prim ? 'AFAC reference point' : geo.prim.manual ? 'midpoint of the runway ends you set' : geo.prim.starter ? 'midpoint of the starter runway from AFAC\'s figures' : 'midpoint of the OpenStreetMap runway';
+  const wpSrc = () => ES ? (!geo || !geo.prim ? 'punto de referencia de la AFAC' : geo.prim.manual ? 'mitad entre los extremos de pista que pusiste' : geo.prim.corrected ? 'mitad de la pista corregida por GeezerGeek Pilot (revisada)' : geo.prim.starter ? 'mitad de la pista inicial con las cifras de la AFAC' : 'mitad de la pista de OpenStreetMap')
+    : !geo || !geo.prim ? 'AFAC reference point' : geo.prim.manual ? 'midpoint of the runway ends you set' : geo.prim.corrected ? 'midpoint of GeezerGeek Pilot\'s corrected runway (reviewed)' : geo.prim.starter ? 'midpoint of the starter runway from AFAC\'s figures' : 'midpoint of the OpenStreetMap runway';
   const card8 = b => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((b % 360) + 360) % 360 / 45) % 8];
   function recordText(wp){
     const r = rec, ref = refPoint();
@@ -4085,6 +4135,8 @@ b{ color:#f5a623; }
   if (!EMBED) fetch('https://tally.yuki.sh/counters/wamware/airfield-kml-builder', { method: 'POST' }).catch(() => {});   // v1.20: a preview inside Planning Emergency Airstrips isn't an app open
 
   loadList();
+  // v1.72: shared airstrip checks data (corrections, OurAirports points); rebuild the open airstrip once it's in
+  if (window.GGP_CHECKS) GGP_CHECKS.load('/').then(() => { if (rec && !rec.icao) build(); });
 })();
 </script>
 <!-- GGP-FOOTER-JS START v1.21 · 13-Dec-2026 · shared footer script, App Conventions §6a/§6b · master: Control Panel repo tools/ggp-footer -->

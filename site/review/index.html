@@ -35,6 +35,7 @@
   .result{ margin-top:6px; font-size:13px; } .result.ok{ color:var(--teal); } .result.no{ color:var(--muted); }
   .err{ margin-top:6px; color:var(--alert); border:1px solid var(--alert); border-radius:6px; padding:4px 8px; display:flex; gap:8px; align-items:flex-start; }
   .err button{ background:none; border:0; color:var(--alert); font:inherit; cursor:pointer; margin-left:auto; }
+  [hidden]{ display:none !important; }
   .linkbtn{ background:none; border:0; color:var(--teal); text-decoration:underline; font:inherit; cursor:pointer; padding:0; }
   a{ color:var(--teal); }
 </style>
@@ -69,8 +70,9 @@
     draw();
   }
   function resultText(x){
-    if (x.status === 'approved') return `✓ Approved ${dmy(x.decided)}${x.remark ? ' — ' + esc(x.remark) : ''}. It shows in both apps within a minute or two.`;
-    if (x.status === 'rejected') return `✕ Rejected ${dmy(x.decided)}${x.remark ? ' — ' + esc(x.remark) : ''}. Kept here; nothing changes in the apps.`;
+    const rm = x.remark ? ' — ' + esc(String(x.remark).replace(/[.\s]+$/, '')) : '';
+    if (x.status === 'approved') return `✓ Approved ${dmy(x.decided)}${rm}. It shows in both apps within a minute or two.`;
+    if (x.status === 'rejected') return `✕ Rejected ${dmy(x.decided)}${rm}. Kept here; nothing changes in the apps.`;
     return '';
   }
   function showErr(card, msg){

@@ -8,13 +8,13 @@
   directory = "netlify/functions"
 
 
-# v1.72: the shared airstrip checks' data (corrections, OurAirports points) is read by Planning Emergency Airstrips too
+# v1.72/v1.74: the shared airstrip checks' data (corrections, weekly checks) is read by Planning Emergency Airstrips too
 [[headers]]
   for = "/data/corrections.json"
   [headers.values]
     Access-Control-Allow-Origin = "*"
     Cache-Control = "public, max-age=300"
 [[headers]]
-  for = "/data/mx-oa-points.json"
+  for = "/data/mx-airstrip-checks.json"
   [headers.values]
     Access-Control-Allow-Origin = "*"

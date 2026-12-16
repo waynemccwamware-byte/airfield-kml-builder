@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!-- Mexican Airstrips — runway fixes review page, v1.0 (16-Dec-2026, Wayne). Not linked from the apps.
+     Open with ?key=<FIX_REVIEW_KEY> (the key is kept for this browser tab only). Lists fixes sent from the
+     "Send fix" pop-up (netlify/functions/fixes.js), newest first, each on satellite imagery beside AFAC's point;
+     Approve puts the runway ends into the corrections both apps read (fixes?op=corrections); Reject keeps it with your remark.
+     A deploy preview shows the preview's own test list, never the public one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Runway fixes — review</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>window.L || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>');</script>
+<style>
+  :root{ --bg:#0f1319; --panel:#1a2029; --text:#e7e4dc; --muted:#8b93a1; --amber:#f5a623; --teal:#3fa7a0; --alert:#e0705f; }
+  body{ margin:0; padding:6px 12px 30px; background:var(--bg); color:var(--text); font:14px/1.45 'IBM Plex Sans', system-ui, sans-serif; max-width:980px; margin:0 auto; }
+  h1{ font-size:19px; margin:6px 0 2px; } .sub{ color:var(--muted); font-size:12.5px; margin:0 0 10px; }
+  .bar{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .btn{ background:transparent; color:var(--amber); border:1px solid var(--amber); border-radius:7px; padding:5px 12px; font:inherit; cursor:pointer; }
+  .btn.primary{ background:var(--amber); color:#111; } .btn.no{ color:var(--alert); border-color:var(--alert); }
+  .card{ background:var(--panel); border:1px solid #2c3441; border-radius:10px; padding:10px 12px; margin:0 0 12px; }
+  .card h2{ font-size:15px; margin:0 0 4px; } .card .st{ font:500 11px 'IBM Plex Mono', monospace; border:1px solid; border-radius:4px; padding:0 5px; margin-left:6px; }
+  .st.pending{ color:var(--amber); } .st.approved{ color:var(--teal); } .st.rejected{ color:var(--alert); }
+  .map{ height:300px; border-radius:8px; margin:8px 0; }
+  .mono{ font-family:'IBM Plex Mono', monospace; font-size:12.5px; }
+  input[type=text]{ background:var(--bg); color:var(--text); border:1px solid #3a4352; border-radius:6px; padding:5px 8px; font:inherit; width:min(420px, 100%); }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .status{ color:var(--muted); font-size:13px; } .warn{ color:var(--alert); }
+  a{ color:var(--teal); }
+</style>
+</head>
+<body>
+<h1>Runway fixes — review</h1>
+<p class="sub">Fixes pilots sent from Mexican Airstrips and Planning Emergency Airstrips. Approved ones appear in both apps within a minute or two; nothing shows until you approve it. Not for navigation.</p>
+<div class="bar"><label><input type="checkbox" id="onlyPending" checked> Pending only</label><button class="btn" id="reload" type="button">Reload</button><span class="status" id="status"></span></div>
+<div id="list"></div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const q = new URLSearchParams(location.search);
+  if (q.get('key')){ try { sessionStorage.setItem('ggpFixKey', q.get('key')); } catch (e){} history.replaceState(null, '', location.pathname); }
+  let KEY = ''; try { KEY = sessionStorage.getItem('ggpFixKey') || ''; } catch (e){}
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const dmy = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}-${MON[+m[2] - 1]}-${m[1]}` : ''; };
+  const HOW = { landed: "landed there", imagery: 'satellite imagery', photo: 'photo or video', local: 'local knowledge', other: 'other' };
+  let items = [];
+  async function load(){
+    if (!KEY){ $('status').innerHTML = '<span class="warn">Open this page with ?key=… (your review key).</span>'; return; }
+    $('status').textContent = 'Loading…';
+    const r = await fetch('/.netlify/functions/fixes?op=list&key=' + encodeURIComponent(KEY)).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r || !r.ok){ $('status').innerHTML = `<span class="warn">${esc(j.error || 'Could not load the list.')}</span>`; return; }
+    items = j.items || [];
+    $('status').textContent = `${items.filter(x => x.status === 'pending').length} pending · ${items.length} in all · store "${j.store}"`;
+    draw();
+  }
+  function draw(){
+    const only = $('onlyPending').checked, show = items.filter(x => !only || x.status === 'pending');
+    $('list').innerHTML = show.length ? show.map((x, i) => `<div class="card" data-id="${esc(x.id)}">
+      <h2>${esc(x.des)} ${esc(x.name)} <span class="mono">(${esc(x.file)})</span><span class="st ${esc(x.status)}">${esc(x.status)}</span></h2>
+      <div>Sent ${dmy(x.at)} from ${esc(x.app || '—')}${x.by ? ' by <b>' + esc(x.by) + '</b>' : ''} · how: <b>${esc(HOW[x.how] || x.how)}</b></div>
+      ${x.note ? `<div>“${esc(x.note)}”</div>` : ''}
+      <div class="mono">Proposed: ${x.len_m.toLocaleString('en-US')} m on ${Math.round(x.hdg_true)}° true · ends ${x.ends.map(p => p[0].toFixed(5) + ', ' + p[1].toFixed(5)).join(' / ')}</div>
+      <div class="mono">AFAC: ${x.afac.lat != null ? x.afac.lat.toFixed(5) + ', ' + x.afac.lon.toFixed(5) : '—'} · RWY ${esc((x.afac.rwy || []).join('/') || '—')} · ${x.afac.len_m ?? '—'} m</div>
+      <div class="map" id="m${i}"></div>
+      <div class="row"><input type="text" placeholder="Remark (optional, shown in the correction)" data-remark>
+        <button class="btn primary" type="button" data-d="approve">Approve</button><button class="btn no" type="button" data-d="reject">Reject</button>
+        <a target="_blank" rel="noopener" href="/?afac=${encodeURIComponent(x.file)}&des=${encodeURIComponent(x.des)}&name=${encodeURIComponent(x.name)}">Open in Mexican Airstrips</a></div>
+      ${x.decided ? `<div class="status">${esc(x.status)} ${dmy(x.decided)}${x.remark ? ': ' + esc(x.remark) : ''}</div>` : ''}
+    </div>`).join('') : '<p class="status">Nothing to review.</p>';
+    if (!window.L) return;
+    show.forEach((x, i) => {
+      const m = L.map('m' + i, { zoomControl:true, attributionControl:true });
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom:18, maxZoom:20, attribution:'Imagery © Esri, Maxar, Earthstar Geographics' }).addTo(m);
+      L.polyline(x.ends, { color:'#f5a623', weight:4 }).bindTooltip('Proposed runway').addTo(m);
+      x.ends.forEach(p => L.circleMarker(p, { radius:5, color:'#f5a623', weight:2, fillOpacity:.6 }).addTo(m));
+      const pts = x.ends.slice();
+      if (x.afac.lat != null){ L.circleMarker([x.afac.lat, x.afac.lon], { radius:6, color:'#3fa7a0', weight:2, fill:false }).bindTooltip("AFAC's point").addTo(m); pts.push([x.afac.lat, x.afac.lon]); }
+      m.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom:17 });
+    });
+  }
+  $('list').addEventListener('click', async e => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    const card = b.closest('.card'), id = card.dataset.id, remark = card.querySelector('[data-remark]').value;
+    if (b.dataset.d === 'approve' && !confirm('Approve this fix? Its runway ends will show in both apps for everyone.')) return;
+    b.disabled = true;
+    const r = await fetch('/.netlify/functions/fixes?op=decide&key=' + encodeURIComponent(KEY), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ id, decision: b.dataset.d, remark }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r || !r.ok){ alert('Not saved: ' + (j.error || 'no answer')); b.disabled = false; return; }
+    load();
+  });
+  $('onlyPending').addEventListener('change', draw);
+  $('reload').addEventListener('click', load);
+  load();
+})();
+</script>
+</body>
+</html>

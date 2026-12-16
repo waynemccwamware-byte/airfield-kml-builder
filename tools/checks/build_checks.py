@@ -67,10 +67,13 @@ if A.osm_seq:
         line = line.strip().lstrip('\x1e')
         if not line: continue
         f = json.loads(line); g = f.get('geometry') or {}
-        cs = g.get('coordinates') or []
-        if g.get('type') == 'Polygon': cs = cs[0] if cs else []
-        if g.get('type') == 'MultiLineString': cs = [c for part in cs for c in part]
-        pts = [(c[1], c[0]) for c in cs if len(c) >= 2]
+        cs, t = g.get('coordinates') or [], g.get('type')
+        if t == 'LineString': pass
+        elif t == 'Polygon': cs = cs[0] if cs else []
+        elif t == 'MultiLineString': cs = [c for part in cs for c in part]
+        elif t == 'MultiPolygon': cs = [c for poly in cs for c in (poly[0] if poly else [])]
+        else: continue   # points and anything else: not a runway shape
+        pts = [(c[1], c[0]) for c in cs if isinstance(c, (list, tuple)) and len(c) >= 2]
         if len(pts) < 2: continue
         best = (0, pts[0], pts[-1])
         for i in range(len(pts)):

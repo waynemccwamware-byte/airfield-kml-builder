@@ -11,17 +11,22 @@
 // the way Tracking Piston GA Accidents sends its pings (alerts.wamware.com is verified in Resend; sender
 // fixes@alerts.wamware.com, or FIX_FROM). At most 20 emails a day (Resend's free plan allows 100 a day across the account).
 // The email links to the review page without the key; a failed email never loses the fix (it stays on the review page).
+// v1.76 (16-Dec-2026, Wayne: a stale list after Approve/Reject led to a wrong click): no hand-kept index or approved list.
+// The review list is read straight from storage (every key fix-…, by the Blobs list call); the corrections the apps read
+// are rebuilt from all fix-… records each time you decide; reads use Netlify's uncached URL when the function has it.
+// A decided fix is locked: decide answers 409 unless the page sends change:true ("Change decision").
 // Storage: Netlify Blobs over its REST interface, as pack.js does (no npm). Deploy previews use the store "fixes-test",
 // so trying a preview never touches the public list. Nothing a pilot sends shows in the apps until Wayne approves it.
 
-const MAX_BODY = 4000, MAX_INDEX = 2000;
+const MAX_BODY = 4000;
 const HOWS = ['landed', 'imagery', 'photo', 'local', 'other'];
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const json = (code, obj, extra) => ({ statusCode: code, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, cors, extra || {}), body: JSON.stringify(obj) });
 
 function blobsEnv(event, store){
   if (!event.blobs) throw new Error('Netlify Blobs not available to this function');
-  const { url, token } = JSON.parse(Buffer.from(event.blobs, 'base64').toString('utf8'));
+  const ctx = JSON.parse(Buffer.from(event.blobs, 'base64').toString('utf8'));
+  const url = ctx.uncachedEdgeURL || ctx.url, token = ctx.token;
   const site = (event.headers || {})['x-nf-site-id'];
   if (!url || !token || !site) throw new Error('Netlify Blobs context incomplete');
   return { url, token, site, store };
@@ -30,6 +35,31 @@ const blobUrl = (env, key) => new URL(`/${env.site}/site:${env.store}/${encodeUR
 async function bput(env, key, obj){
   const r = await fetch(blobUrl(env, key), { method: 'PUT', headers: { authorization: `Bearer ${env.token}` }, body: JSON.stringify(obj) });
   if (!r.ok) throw new Error('store failed: HTTP ' + r.status);
+}
+async function blist(env, prefix){   // keys in the store starting with prefix (Blobs list call, paged by cursor)
+  const keys = []; let cursor = '';
+  for (let n = 0; n < 50; n++){
+    const u = new URL(`/${env.site}/site:${env.store}`, env.url); u.searchParams.set('prefix', prefix); if (cursor) u.searchParams.set('cursor', cursor);
+    const r = await fetch(u.toString(), { headers: { authorization: `Bearer ${env.token}` } });
+    if (!r.ok) throw new Error('list failed: HTTP ' + r.status);
+    const j = await r.json();
+    (j.blobs || []).forEach(b => keys.push(b.key));
+    if (!j.next_cursor) break; cursor = j.next_cursor;
+  }
+  return keys;
+}
+async function allFixes(env){   // every fix-… record, newest first (ids start with the UTC time)
+  const keys = (await blist(env, 'fix-')).sort().reverse().slice(0, 300), out = [];
+  for (let i = 0; i < keys.length; i += 8){ (await Promise.all(keys.slice(i, i + 8).map(k => bget(env, k, null)))).forEach(x => x && out.push(x)); }
+  return out.sort((a, b) => (b.at || '').localeCompare(a.at || '') || b.id.localeCompare(a.id));
+}
+function approvedEntry(s){
+  const how = { landed: 'pilot landed there', imagery: 'satellite imagery', photo: 'photo', local: 'local knowledge', other: 'other' }[s.how] || s.how;
+  const hw = { landed: 'el piloto aterrizó ahí', imagery: 'imagen de satélite', photo: 'foto', local: 'conocimiento local', other: 'otro' }[s.how] || s.how;
+  return { file: s.file, des: s.des, name: s.name, kind: 'runway-ends', afac_before: s.afac, runway_ends: s.ends,
+    summary_en: `Runway ends placed by a pilot in ${s.app || 'the app'}: about ${s.len_m.toLocaleString('en-US')} m on ${Math.round(s.hdg_true)}° true.` + (s.note ? ` "${s.note}"` : '') + (s.remark ? ` Reviewer: ${s.remark}` : ''),
+    summary_es: `Extremos de pista colocados por un piloto en ${s.app || 'la app'}: unos ${s.len_m.toLocaleString('en-US')} m con rumbo ${Math.round(s.hdg_true)}° verdadero.` + (s.note ? ` "${s.note}"` : '') + (s.remark ? ` Revisor: ${s.remark}` : ''),
+    basis: `Sent from the app (${how} / ${hw})${s.by ? ' by ' + s.by : ''}, ${s.at.slice(0, 10)}; reviewed`, confirmed_by: 'Wayne McClelland', date: (s.decided || '').slice(0, 10), source: 'app', fix_id: s.id };
 }
 async function bget(env, key, dflt){
   const r = await fetch(blobUrl(env, key), { headers: { authorization: `Bearer ${env.token}` } });
@@ -82,10 +112,7 @@ exports.handler = async (event) => {
 
     if (event.httpMethod === 'GET' && q.op === 'list'){
       if (!keyOk()) return json(403, { error: 'review key missing or wrong' });
-      const index = await bget(env, 'index', []);
-      const items = [];
-      for (const id of index.slice(-300).reverse()){ const s = await bget(env, 'fix-' + id, null); if (s) items.push(s); }
-      return json(200, { store, items });
+      return json(200, { store, items: await allFixes(env) });
     }
 
     if (event.httpMethod === 'POST' && q.op === 'decide'){
@@ -93,19 +120,13 @@ exports.handler = async (event) => {
       const b = JSON.parse(event.body || '{}'), id = str(b.id, 60);
       const s = await bget(env, 'fix-' + id, null); if (!s) return json(404, { error: 'no such submission' });
       if (!['approve', 'reject'].includes(b.decision)) return json(400, { error: 'decision must be approve or reject' });
+      if (s.status !== 'pending' && !b.change) return json(409, { error: `already ${s.status} on ${s.decided ? s.decided.slice(0, 10) : '?'}; use Change decision to change it`, status: s.status, decided: s.decided, remark: s.remark || '' });
       s.status = b.decision === 'approve' ? 'approved' : 'rejected'; s.decided = new Date().toISOString(); s.remark = str(b.remark, 500);
       await bput(env, 'fix-' + id, s);
-      let approved = await bget(env, 'approved', []);
-      approved = approved.filter(e => e.file !== s.file);
-      if (s.status === 'approved'){
-        const how = { landed: 'pilot landed there', imagery: 'satellite imagery', photo: 'photo', local: 'local knowledge', other: 'other' }[s.how] || s.how;
-        const hw = { landed: 'el piloto aterrizó ahí', imagery: 'imagen de satélite', photo: 'foto', local: 'conocimiento local', other: 'otro' }[s.how] || s.how;
-        approved.push({ file: s.file, des: s.des, name: s.name, kind: 'runway-ends', afac_before: s.afac, runway_ends: s.ends,
-          summary_en: `Runway ends placed by a pilot in ${s.app || 'the app'}: about ${s.len_m.toLocaleString('en-US')} m on ${Math.round(s.hdg_true)}° true.` + (s.note ? ` "${s.note}"` : '') + (s.remark ? ` Reviewer: ${s.remark}` : ''),
-          summary_es: `Extremos de pista colocados por un piloto en ${s.app || 'la app'}: unos ${s.len_m.toLocaleString('en-US')} m con rumbo ${Math.round(s.hdg_true)}° verdadero.` + (s.note ? ` "${s.note}"` : '') + (s.remark ? ` Revisor: ${s.remark}` : ''),
-          basis: `Sent from the app (${how} / ${hw})${s.by ? ' by ' + s.by : ''}, ${s.at.slice(0, 10)}; reviewed`, confirmed_by: 'Wayne McClelland', date: today(), source: 'app', fix_id: s.id });
-      }
-      await bput(env, 'approved', approved);
+      // rebuild the approved list from every fix record (this one from memory): the newest approved fix per airstrip
+      const all = (await allFixes(env)).map(x => x.id === s.id ? s : x), byFile = new Map();
+      all.filter(x => x.status === 'approved').sort((p, q2) => (p.decided || '').localeCompare(q2.decided || '')).forEach(x => byFile.set(x.file, approvedEntry(x)));
+      await bput(env, 'approved', [...byFile.values()]);
       return json(200, { ok: true, status: s.status });
     }
 
@@ -127,10 +148,8 @@ exports.handler = async (event) => {
         ends: b.ends, len_m: Math.round(len), hdg_true: Math.round(brg(b.ends[0], b.ends[1]) % 180 * 10) / 10,
         how: HOWS.includes(b.how) ? b.how : 'other', note: str(b.note, 1000), by: str(b.by, 120), app: str(b.app, 60) };
       await bput(env, 'fix-' + id, s);
-      const index = await bget(env, 'index', []);
-      index.push(id); await bput(env, 'index', index.slice(-MAX_INDEX));
       // v1.75: email Wayne (at most 20 a day; the fix is kept either way)
-      const day = id.slice(0, 8), sentToday = index.filter(x => x.slice(0, 8) === day).length;
+      const day = id.slice(0, 8), sentToday = (await blist(env, 'fix-' + day).catch(() => [])).length;
       s.emailed = sentToday <= 20 ? await notify(s, host, store !== 'fixes') : 'skipped (over 20 today)';
       await bput(env, 'fix-' + id, s);
       return json(200, { ok: true, id });

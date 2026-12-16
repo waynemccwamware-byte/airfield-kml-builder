@@ -1,0 +1,53 @@
+# Weekly: rebuild site/data/mx-airstrip-checks.json, the bulk checks behind the red / yellow airstrip flags in
+# Mexican Airstrips and Planning Emergency Airstrips (shared site/airstrip-checks.js, App Conventions).
+# Sources: AFAC's list (this app's afac function), OurAirports airports.csv, OpenStreetMap runways from Geofabrik's
+# Mexico extract (filtered with osmium), AWS Terrain Tiles, WMM-2025 (site/vendor/wmm.js via node).
+# A push of this file or the builder on any branch runs it once on that branch, so a preview gets fresh data.
+name: Airstrip checks (weekly)
+on:
+  schedule:
+    - cron: '43 15 * * 3'   # Wednesdays 15:43 UTC (07:43 Pacific standard time), after the FAA obstacles run
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/checks/**'
+      - '.github/workflows/airstrip-checks.yml'
+permissions:
+  contents: write
+concurrency:
+  group: airstrip-checks-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: osmium
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: OpenStreetMap runways in Mexico (Geofabrik extract)
+        run: |
+          curl -sSfL -o mx.pbf https://download.geofabrik.de/north-america/mexico-latest.osm.pbf \
+            || curl -sSfL -o mx.pbf https://download.geofabrik.de/north-america/mexico/mexico-latest.osm.pbf
+          osmium tags-filter mx.pbf wa/aeroway=runway -o rw.pbf
+          osmium export rw.pbf -f geojsonseq -o rw.geojsonseq
+          echo "runway features: $(wc -l < rw.geojsonseq)"
+      - name: Build the checks
+        run: >
+          python3 tools/checks/build_checks.py
+          --afac https://airfield-kml-builder.netlify.app/.netlify/functions/afac
+          --oa https://davidmegginson.github.io/ourairports-data/airports.csv
+          --osm-seq rw.geojsonseq
+          --dem https://s3.amazonaws.com/elevation-tiles-prod/terrarium
+          --out site/data/mx-airstrip-checks.json
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- site/data/mx-airstrip-checks.json; then echo "No change"; exit 0; fi
+          git config user.name "airstrip-checks bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add site/data/mx-airstrip-checks.json
+          git commit -m "Airstrip checks: weekly refresh ($(date -u +%d-%b-%Y))"
+          git push

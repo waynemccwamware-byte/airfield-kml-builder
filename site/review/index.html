@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Mexican Airstrips — runway fixes review page, v1.0 (16-Dec-2026, Wayne). Not linked from the apps.
+<!-- Mexican Airstrips — runway fixes review page, v1.1 (16-Dec-2026, Wayne). Not linked from the apps. v1.1: Approve / Reject show their result on the card at once; each fix shows whether its email went out.
      Open with ?key=<FIX_REVIEW_KEY> (the key is kept for this browser tab only). Lists fixes sent from the
      "Send fix" pop-up (netlify/functions/fixes.js), newest first, each on satellite imagery beside AFAC's point;
      Approve puts the runway ends into the corrections both apps read (fixes?op=corrections); Reject keeps it with your remark.
@@ -61,7 +61,7 @@
     const only = $('onlyPending').checked, show = items.filter(x => !only || x.status === 'pending');
     $('list').innerHTML = show.length ? show.map((x, i) => `<div class="card" data-id="${esc(x.id)}">
       <h2>${esc(x.des)} ${esc(x.name)} <span class="mono">(${esc(x.file)})</span><span class="st ${esc(x.status)}">${esc(x.status)}</span></h2>
-      <div>Sent ${dmy(x.at)} from ${esc(x.app || '—')}${x.by ? ' by <b>' + esc(x.by) + '</b>' : ''} · how: <b>${esc(HOW[x.how] || x.how)}</b></div>
+      <div>Sent ${dmy(x.at)} from ${esc(x.app || '—')}${x.by ? ' by <b>' + esc(x.by) + '</b>' : ''} · how: <b>${esc(HOW[x.how] || x.how)}</b>${x.emailed ? ` · email ${esc(x.emailed)}` : ''}</div>
       ${x.note ? `<div>“${esc(x.note)}”</div>` : ''}
       <div class="mono">Proposed: ${x.len_m.toLocaleString('en-US')} m on ${Math.round(x.hdg_true)}° true · ends ${x.ends.map(p => p[0].toFixed(5) + ', ' + p[1].toFixed(5)).join(' / ')}</div>
       <div class="mono">AFAC: ${x.afac.lat != null ? x.afac.lat.toFixed(5) + ', ' + x.afac.lon.toFixed(5) : '—'} · RWY ${esc((x.afac.rwy || []).join('/') || '—')} · ${x.afac.len_m ?? '—'} m</div>
@@ -90,7 +90,12 @@
     const r = await fetch('/.netlify/functions/fixes?op=decide&key=' + encodeURIComponent(KEY), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ id, decision: b.dataset.d, remark }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     if (!r || !r.ok){ alert('Not saved: ' + (j.error || 'no answer')); b.disabled = false; return; }
-    load();
+    // v1.1 (Wayne: after Approve the page "just stayed there"): say so on the card at once, then refresh the list
+    const it = items.find(x => x.id === id); if (it){ it.status = j.status; it.decided = new Date().toISOString(); it.remark = remark; }
+    card.querySelectorAll('[data-d]').forEach(x => x.disabled = true);
+    const st = card.querySelector('.st'); st.className = 'st ' + j.status; st.textContent = j.status;
+    card.querySelector('.row').insertAdjacentHTML('afterend', `<div class="status" style="color:${j.status === 'approved' ? 'var(--teal)' : 'var(--alert)'}">${j.status === 'approved' ? '✓ Approved — it shows in both apps within a minute or two.' : '✕ Rejected — kept here with your remark.'}</div>`);
+    setTimeout(load, 2500);
   });
   $('onlyPending').addEventListener('change', draw);
   $('reload').addEventListener('click', load);

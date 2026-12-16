@@ -1157,7 +1157,10 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     const fitEmbed = () => {
       const m = document.getElementById('map'), m3 = document.getElementById('map3d'), cur = m3 && !m3.hidden ? m3 : m;
       if (!cur) return;
-      const other = document.body.scrollHeight - cur.offsetHeight;
+      // content height = lowest in-flow element (body.scrollHeight never reads less than the window, which shrank the map step by step)
+      let bottom = 0;
+      [...document.body.children].forEach(el => { if (!el.offsetParent && el !== document.body.firstElementChild) return; const cs = getComputedStyle(el); if (cs.position === 'fixed' || cs.display === 'none') return; bottom = Math.max(bottom, el.getBoundingClientRect().bottom + scrollY + (parseFloat(cs.marginBottom) || 0)); });
+      const other = bottom + (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) - cur.offsetHeight;
       const h = Math.max(220, Math.floor(window.innerHeight - other - 4));
       let changed = false;
       [m, m3].forEach(el => { if (el && el.style.height !== h + 'px'){ el.style.height = h + 'px'; changed = true; } });

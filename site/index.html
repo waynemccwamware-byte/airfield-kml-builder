@@ -2586,7 +2586,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     ({ gn, source } = chkLast);
     const box = $('chkBox'); if (!box) return;
     if (!rec || rec.icao){ box.hidden = true; box.innerHTML = ''; return; }
-    const show = gn.filter(n => n.cls === 'red' || n.cls === 'yellow' || n.key === 'cor' || n.key === 'est');
+    const show = gn.filter(n => n.cls === 'red' || n.cls === 'yellow' || n.key === 'cor' || n.key === 'est' || n.key === 'robrc');   // v1.79: Roberto's credit
     let h = show.map(n => `<p class="${n.cls}">${n.html}</p>`).join('');
     const btns = [];
     if (source === 'pilot'){

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips v1.81 (17-Dec-2026, Wayne, with Fly the Approach v0.27 going public): shared view3d.js v1.75 — the Fly panel has a Type row (Pattern · Straight-in) showing only that type's rows; labels keep their own column, tighter on phones. Instrument approaches in view3d.js do nothing here (no data.iaps). -->
 <!-- v1.79 (16-Dec-2026, Wayne; from Fly the Approach v0.24): trees.js v0.8 — no trees on water (blue above red = water; sea level rechecked on the final terrain); computers plant 40,000 trees on a 5 m grid (was 16,000 / 7 m), phones unchanged (view3d.js v1.74). -->
 <!-- v1.80 (17-Dec-2026, Wayne, HOL showed 03 at the 21 end): where AFAC lists no runway numbers ("NO APLICA", 518 airstrips) and OpenStreetMap's runway has a ref, its numbers now go on the ends by direction, as AFAC's always did (102 airstrips have an OSM runway on AFAC's point). -->
 <!-- v1.79 (17-Dec-2026, via Netlify preview, Wayne; Roberto Carlos agreed 17-Dec-2026): Roberto Carlos Arce Félix's corrections from airports.robrc.net — tools/robrc/build_robrc.py (weekly, in the airstrip-checks Action) compares his airports.json with AFAC's file (afac?raw=1) and writes site/data/robrc-corrections.json; afac.js applies them while AFAC still lists the values he corrected (rec.robrc keeps AFAC's); airstrip-checks.js v2.1 credits him above the map and compares our own corrections with AFAC as published. Order: our reviewed runway ends, then his corrections, then AFAC. -->
@@ -366,8 +367,8 @@
   .v3-fp[hidden], .v3-fbar[hidden], .v3-fhud[hidden], .v3-pit[hidden], .v3-ctl[hidden], .v3-hud[hidden]{ display:none; }
   .v3-fp-box{ width:100%; max-width:470px; max-height:100%; overflow:auto; background:rgba(22,28,36,.97); border:1px solid var(--bezel-hi); border-radius:10px; padding:12px 14px 0; }
   .v3-fp-box h3{ margin:0 0 8px; font-size:15px; color:var(--text-primary); }
-  .v3-fp-row{ display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:0 0 5px; }
-  .v3-fp-row > span{ width:92px; font-size:12px; color:var(--text-muted); }
+  .v3-fp-row{ position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:0 0 5px; padding-left:92px; min-height:32px; }
+  .v3-fp-row > span{ position:absolute; left:0; top:0; width:88px; line-height:32px; font-size:12px; color:var(--text-muted); }   /* v1.81 (from Fly the Approach v0.27): the label keeps its column; buttons that wrap stay under the buttons */
   .v3-fp-row.dim button, .v3-fp-row.dim em{ opacity:.4; }   /* the approach type not chosen (pattern vs straight-in); still tappable to switch */
   .v3-fp-row em{ font-size:11.5px; color:var(--text-muted); font-style:normal; }
   .v3-fbar button{ min-height:36px; padding:0 11px; border-radius:8px; border:1px solid #3a4454; background:rgba(16,20,26,.85); color:#33d1ff; font:600 13px 'IBM Plex Sans', sans-serif; cursor:pointer; }
@@ -386,6 +387,9 @@
   .v3-fp button.go{ color:#1a1200; background:#ffb000; border-color:#ffb000; min-width:90px; }
   /* v1.57: Share the approach (Fly panel), the shared-link note and copy box, and the armed start card (as Fly the Approach v0.6) */
   .v3-fp button.share{ margin-right:auto; }
+  @media (max-width:560px){   /* v1.81 (from Fly the Approach v0.27, Wayne, iPhone): narrower labels, slightly smaller buttons, so Pattern · Straight-in · Instrument fit on one line */
+    .v3-fp-box{ padding:10px 10px 0; } .v3-fp-row{ padding-left:76px; min-height:30px; gap:4px; } .v3-fp-row > span{ width:73px; line-height:30px; font-size:11px; }
+    .v3-fp button{ min-height:30px; padding:0 7px; font-size:12px; } }
   .v3-fp-shared{ margin:0 0 8px; padding:6px 8px; border:1px solid rgba(255,176,0,.45); border-radius:8px; font-size:12px; line-height:1.4; color:var(--text-primary); background:rgba(255,176,0,.08); } .v3-fp-shared b{ color:#ffb000; }
   .v3-fp-link{ margin:6px 0; font-size:12px; color:var(--text-muted); } .v3-fp-link input{ display:block; width:100%; margin-top:4px; padding:6px 8px; border-radius:6px; border:1px solid #3a4454; background:#10141a; color:var(--text-primary); font:12px 'IBM Plex Mono', monospace; }
   .v3-arm{ position:absolute; left:50%; top:calc(50% + 34px); transform:translateX(-50%); z-index:4; pointer-events:none; }   /* below the aircraft, which the chase view puts mid-screen */
@@ -404,6 +408,7 @@
   .v3-fbar .v3-grp button[aria-pressed=true]{ position:relative; z-index:1; }
   .v3-fbar button.snd{ display:inline-flex; align-items:center; justify-content:center; padding:0 9px; }
   .v3-fbar input[type=range]{ flex:1 1 140px; min-width:120px; accent-color:#33d1ff; }
+  .v3-rng{ position:relative; display:flex; align-items:center; flex:1 1 140px; min-width:120px; } .v3-rng input[type=range]{ flex:1 1 auto; width:100%; margin:0; }   /* v1.81: view3d.js v1.75's scrub bar (from Fly the Approach v0.27) */
   .v3-fbar .pp{ min-width:44px; color:#ffb000; }
   @media (max-width:600px){ .v3-fbar{ padding-right:54px; } }   /* room for the Feedback button */
   .v3-ft{ font:600 12px 'IBM Plex Mono', monospace; color:#fff; min-width:82px; }
@@ -863,7 +868,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.80</span>
+    <span class="ver mono">v1.81</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -3168,7 +3173,7 @@ ${visNearHtml(e)}
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
       try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.2'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
-        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.74'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.75.17'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

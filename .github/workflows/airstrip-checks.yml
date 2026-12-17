@@ -1,6 +1,7 @@
 # Weekly: rebuild site/data/mx-airstrip-checks.json, the bulk checks behind the red / yellow airstrip flags in
 # Mexican Airstrips and Planning Emergency Airstrips (shared site/airstrip-checks.js, App Conventions).
-# Sources: AFAC's list (this app's afac function), OurAirports airports.csv, OpenStreetMap runways from Geofabrik's
+# Sources: AFAC's list (this app's afac function, ?raw=1), Roberto Carlos Arce Félix's airports.json (airports.robrc.net,
+# read once a week with his permission, 17-Dec-2026), OurAirports airports.csv, OpenStreetMap runways from Geofabrik's
 # Mexico extract (filtered with osmium), AWS Terrain Tiles, WMM-2025 (site/vendor/wmm.js via node).
 # A push of this file or the builder on any branch runs it once on that branch, so a preview gets fresh data.
 name: Airstrip checks (weekly)
@@ -11,6 +12,7 @@ on:
   push:
     paths:
       - 'tools/checks/**'
+      - 'tools/robrc/**'
       - '.github/workflows/airstrip-checks.yml'
 permissions:
   contents: write
@@ -35,19 +37,27 @@ jobs:
           osmium tags-filter mx.pbf wa/aeroway=runway -o rw.pbf
           osmium export rw.pbf -f geojsonseq -o rw.geojsonseq
           echo "runway features: $(wc -l < rw.geojsonseq)"
+      - name: Roberto Carlos's corrections (airports.robrc.net, one read a week, with his permission)
+        continue-on-error: true   # his site down: keep last week's file
+        run: >
+          python3 tools/robrc/build_robrc.py
+          --robrc https://airports.robrc.net/data/airports.json
+          --afac "https://airfield-kml-builder.netlify.app/.netlify/functions/afac?raw=1"
+          --out site/data/robrc-corrections.json
       - name: Build the checks
         run: >
           python3 tools/checks/build_checks.py
-          --afac https://airfield-kml-builder.netlify.app/.netlify/functions/afac
+          --afac "https://airfield-kml-builder.netlify.app/.netlify/functions/afac?raw=1"
+          --robrc site/data/robrc-corrections.json
           --oa https://davidmegginson.github.io/ourairports-data/airports.csv
           --osm-seq rw.geojsonseq
           --dem https://s3.amazonaws.com/elevation-tiles-prod/terrarium
           --out site/data/mx-airstrip-checks.json
       - name: Commit if changed
         run: |
-          if git diff --quiet -- site/data/mx-airstrip-checks.json; then echo "No change"; exit 0; fi
+          if git diff --quiet -- site/data/mx-airstrip-checks.json site/data/robrc-corrections.json; then echo "No change"; exit 0; fi
           git config user.name "airstrip-checks bot"
           git config user.email "actions@users.noreply.github.com"
-          git add site/data/mx-airstrip-checks.json
+          git add site/data/mx-airstrip-checks.json site/data/robrc-corrections.json
           git commit -m "Airstrip checks: weekly refresh ($(date -u +%d-%b-%Y))"
           git push

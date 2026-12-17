@@ -6,6 +6,7 @@
 
 [functions]
   directory = "netlify/functions"
+  included_files = ["site/data/robrc-corrections.json"]   # v1.79: afac.js applies Roberto Carlos's corrections
 
 
 # v1.72/v1.74: the shared airstrip checks' data (corrections, weekly checks) is read by Planning Emergency Airstrips too
@@ -18,3 +19,8 @@
   for = "/data/mx-airstrip-checks.json"
   [headers.values]
     Access-Control-Allow-Origin = "*"
+[[headers]]
+  for = "/data/robrc-corrections.json"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Cache-Control = "public, max-age=300"

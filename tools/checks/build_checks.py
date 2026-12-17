@@ -26,6 +26,7 @@ ap.add_argument('--osm-seq'); ap.add_argument('--osm-cache')
 ap.add_argument('--dem', required=True, help='Terrarium tile base: .../{z}/{x}/{y}.png, or a terrain.js URL ending in ?')
 ap.add_argument('--tile-cache', default='/tmp/dem-cache'); ap.add_argument('--wmm', default='site/vendor/wmm.js')
 ap.add_argument('--out', required=True)
+ap.add_argument('--robrc', help="site/data/robrc-corrections.json: Roberto Carlos Arce Félix's corrections, applied as afac.js does")
 A = ap.parse_args()
 
 def get(src):
@@ -51,6 +52,18 @@ def seg_dist(p, a, b):
 recs = json.loads(get(A.afac))['records']
 recs = [r for r in recs if r.get('file')]
 print('AFAC records', len(recs))
+# 17-Dec-2026: check the values the apps show — AFAC with Roberto's corrections (same rule as afac.js applyRobrc)
+if A.robrc and os.path.exists(A.robrc):
+    C = json.load(open(A.robrc, encoding='utf-8')).get('entries') or {}; n = 0
+    def same(r, k, v):
+        if k in ('lat', 'lon'): return r.get(k) is not None and abs(r[k] - v) < 2e-5
+        if k == 'rwy': return [str(x) for x in (r.get('rwy') or [])] == [str(x) for x in (v or [])]
+        return str(r.get(k) if r.get(k) is not None else '').strip() == str(v if v is not None else '').strip()
+    for r in recs:
+        e = C.get(str(r.get('file') or '').strip().upper())
+        if e and all(same(r, k, v) for k, v in (e.get('before') or {}).items()):
+            r.update(e['after']); n += 1
+    print('robrc corrections applied', n)
 
 # ---- OurAirports ----
 oa = [r for r in csv.DictReader(io.StringIO(get(A.oa).decode('utf8'))) if r['iso_country'] == 'MX' and r['type'] != 'closed']

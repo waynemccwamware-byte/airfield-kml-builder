@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips v1.85 (19-Dec-2026, Wayne, preview): shared view3d.js v1.80 from Fly the Approach v0.31 — runway grading now in the shared site/ground.js v1.0 (also in Fly the Route); nothing changes here. -->
 <!-- Mexican Airstrips v1.84 (17-Dec-2026, Wayne): shared view3d.js v1.79 from Fly the Approach v0.30 — tap the path in the inset map to jump the flight there. -->
 <!-- Mexican Airstrips v1.83 (17-Dec-2026): shared view3d.js v1.78 from Fly the Approach v0.29 (instrument-approach finals imagery and steady-bank DME arcs; inert here without approach data). -->
 <!-- Mexican Airstrips v1.82 (17-Dec-2026): shared view3d.js v1.76 from Fly the Approach v0.28 (outer terrain ring for long instrument approaches; nothing changes here). -->
@@ -101,6 +102,7 @@
 <script>window.L || document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');</script>
 <!-- NOAA World Magnetic Model WMM-2025 via geomagnetism 0.2.0 (Apache-2.0), bundled: vendor/wmm.js (v0.18) -->
 <script src="vendor/wmm.js"></script>
+<script src="ground.js?v=1.0"></script>   <!-- shared runway grading (App Conventions §3s) -->
 <script src="buildings.js?v=1.2"></script>
 <script src="airstrip-checks.js?v=2.1"></script>   <!-- v1.72: shared airstrip checks; v1.79: v2.1 -->
 <script src="trees.js?v=0.8"></script>   <!-- v1.71: shared 3-D trees -->   <!-- v1.66: shared 3-D buildings (types, roofs, facades) -->
@@ -871,7 +873,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.84</span>
+    <span class="ver mono">v1.85</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -3176,7 +3178,7 @@ ${visNearHtml(e)}
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
       try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.2'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
-        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.79'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.80'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

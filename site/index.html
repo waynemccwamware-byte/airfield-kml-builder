@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips v1.89 (21-Dec-2026, Wayne): shared view3d.js v1.86 from Fly the Approach v0.37 — Auto camera rotation on long clear stretches; in videos the readout text fits the inset map's width. -->
 <!-- Mexican Airstrips v1.88 (21-Dec-2026, Wayne): shared view3d.js v1.84 from Fly the Approach v0.35 — in Auto camera, Orbit sways behind the aircraft (view within 45° of the course; Orbit picked by hand still circles); Auto camera never changes view in a turn. -->
 <!-- Mexican Airstrips v1.87 (21-Dec-2026, Wayne): shared view3d.js v1.83 from Fly the Approach v0.34 — Auto camera (Fly panel Camera row, Auto in the flight bar; Chase with dissolves to Orbit and Pilot), video inset map scaled to its on-screen share, red path-conflict pill in videos. -->
 <!-- Mexican Airstrips v1.86 (19-Dec-2026, Wayne, preview): shared view3d.js v1.81 from Fly the Approach v0.32 — Record a video in the Fly panel. -->
@@ -881,7 +882,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.88</span>
+    <span class="ver mono">v1.89</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -3187,7 +3188,7 @@ ${visNearHtml(e)}
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
       try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.2'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
-        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.84'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.86'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

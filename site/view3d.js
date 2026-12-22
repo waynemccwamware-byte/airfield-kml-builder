@@ -678,6 +678,8 @@
             over.add(label(`${v.id} ${Number.isInteger(m.d) ? m.d : m.d.toFixed(1)}NM ${fmt(m.alt)}'`, '#ffb000', c[0], y, c[1])); });
         }
         // v0.78: a red post on the actual high point, labeled with the clearance; a thin red line from its top to the path
+        // v1.89 (Wayne): while flying, only the runway being flown shows its warning
+        const rwO = my.flying && ends()[1 - FP.rw]; if (rwO && rwO.id === v.id) return;   // hides only the opposite end's
         if (v.warn){ const H = toXZ(v.warn.p), top = v.warn.terrFt / FT, g = hAt(H[0], H[1]), c = ptAt(v, v.warn.d), pathY = Y(altM(v, v.warn.d));
           over.add(tube([[H[0], Y(Math.min(g, top)) - 5, H[1]], [H[0], Y(Math.max(g, top)) + 40, H[1]]], 0xe0705f, 18));
           over.add(tube([[H[0], Y(top), H[1]], [c[0], pathY, c[1]]], 0xe0705f, 4));

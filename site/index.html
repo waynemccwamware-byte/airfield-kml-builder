@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips v1.94 (22-Dec-2026, Wayne; from Fly the Approach v0.41–v0.44, view3d.js v1.93): the 3-D view no longer starts over as data arrives while it loads (flutter on iPhone) and recovers when the phone runs short of graphics memory (Try again); the three speeds are 90 / 120 / 140 kt, approach categories A / B / C; Straight-in picks the longest final that passes the terrain checks; the camera note is under How it flies, so the panel fits a phone. -->
 <!-- Mexican Airstrips v1.93 (21-Dec-2026, Wayne): view3d.js v1.89: while flying, terrain and obstacle warnings show only for the runway being flown (PCH's RWY 13 warning showed on the way in to RWY 31). -->
 <!-- Mexican Airstrips v1.92 (21-Dec-2026, Wayne; tested on his iPhone from Control Panel Deploy Preview #14): also runs full screen under the Control Panel's own address (/mexican-airstrips/, passed through by its netlify.toml) for people who open the Control Panel from a Home Screen icon, so iOS shows no browser bars. Data functions are called by relative path so they work at both addresses; packs, KML links and shared links always use this app's own address; ggp-fullscreen.js (Control Panel) sends saved files to the share sheet and keeps expanded maps clear of the clock and home bar. Nothing changes in a browser tab. -->
 <!-- v1.91 (21-Dec-2026, Wayne): 3-D view v1.88 — a moving sharp patch with prefetch beyond the sharp rings; Auto camera Pilot shots at most 5 s; the readout moves below the red path-conflict strip. -->
@@ -375,6 +376,7 @@
   .map3d.big:not(.flying) .v3-flybtn{ display:block; }
   .v3-load{ position:absolute; inset:0; display:grid; place-items:center; padding:20px; text-align:center; color:#fff; background:rgba(16,20,26,.7); font-size:14px; z-index:3; }
   .v3-load[hidden]{ display:none; }
+  .v3-again{ min-height:40px; margin:12px 0 10px; padding:0 18px; border-radius:8px; border:1px solid #ffb000; background:#ffb000; color:#1a1200; font:700 14px 'IBM Plex Sans', sans-serif; cursor:pointer; } .v3-load small{ color:var(--text-muted); }
   .v3-cau{ position:absolute; left:8px; right:8px; top:8px; padding:5px 10px; border-radius:6px; background:#ffb000; color:#1a1200; font-size:12.5px; z-index:2; }
   .v3-cau[hidden]{ display:none; }
   .v3-ctl{ position:absolute; left:8px; right:8px; bottom:8px; display:flex; flex-wrap:wrap; gap:6px 10px; justify-content:space-between; z-index:2; }
@@ -414,7 +416,7 @@
   /* v1.57: Share the approach (Fly panel), the shared-link note and copy box, and the armed start card (as Fly the Approach v0.6) */
   .v3-fp button.share{ margin-right:auto; }
   @media (max-width:560px){   /* v1.81 (from Fly the Approach v0.27, Wayne, iPhone): narrower labels, slightly smaller buttons, so Pattern · Straight-in · Instrument fit on one line */
-    .v3-fp-box{ padding:10px 10px 0; } .v3-fp-row{ padding-left:76px; min-height:30px; gap:4px; } .v3-fp-row > span{ width:73px; line-height:30px; font-size:11px; }
+    .v3-fp-box{ padding:8px 10px 0; } .v3-fp-box h3{ margin-bottom:5px; } .v3-fp-row{ padding-left:76px; min-height:30px; gap:4px; margin-bottom:3px; } .v3-fp-row > span{ width:73px; line-height:30px; font-size:11px; }
     .v3-fp button{ min-height:30px; padding:0 7px; font-size:12px; } }
   .v3-fp-shared{ margin:0 0 8px; padding:6px 8px; border:1px solid rgba(255,176,0,.45); border-radius:8px; font-size:12px; line-height:1.4; color:var(--text-primary); background:rgba(255,176,0,.08); } .v3-fp-shared b{ color:#ffb000; }
   .v3-fp-link{ margin:6px 0; font-size:12px; color:var(--text-muted); } .v3-fp-link input{ display:block; width:100%; margin-top:4px; padding:6px 8px; border-radius:6px; border:1px solid #3a4454; background:#10141a; color:var(--text-primary); font:12px 'IBM Plex Mono', monospace; }
@@ -894,7 +896,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.93</span>
+    <span class="ver mono">v1.94</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -1212,11 +1214,11 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     : QS.get('icao') ? { icao: QS.get('icao').trim().toUpperCase(), rwy: (QS.get('rwy') || '').trim().toUpperCase() } : null;   // v1.50: ?icao=MMLT[&rwy=16]
   let want3d = QS.get('view') === '3d';
   // v1.57 (Wayne, 14-Dec-2026): Share the approach, as in Fly the Approach v0.6. A link with &fly=L|R|5|3|1[&rwy=][&entry=45|mid]
-  // [&ac=low|high][&gs=75|100|125][&patw=][&final=] on top of the airstrip's own deep link (?afac=…&des=…&name=… or ?icao=…) and
+  // [&ac=low|high][&gs=90|120|140][&patw=][&final=] on top of the airstrip's own deep link (?afac=…&des=…&name=… or ?icao=…) and
   // &view=3d opens it in 3-D with the aircraft at the start of that approach, paused, one Fly button away (View3D.preset).
   // Nothing in it is saved on this device; the language stays the visitor's own.
   let flyLink = LINK && !EMBED && /^[LR531]$/.test(QS.get('fly') || '') ? {
-    p: { rwy: (QS.get('rwy') || '').trim().toUpperCase().replace(/^(\d)([LRC]?)$/, '0$1$2'), kind: QS.get('fly'), entry: QS.get('entry') === 'mid' ? 'mid' : '45', ac: QS.get('ac') === 'high' ? 'high' : 'low', gs: +QS.get('gs') || 100 },
+    p: { rwy: (QS.get('rwy') || '').trim().toUpperCase().replace(/^(\d)([LRC]?)$/, '0$1$2'), kind: QS.get('fly'), entry: QS.get('entry') === 'mid' ? 'mid' : '45', ac: QS.get('ac') === 'high' ? 'high' : 'low', gs: +QS.get('gs') || 90 },
     patw: parseFloat(QS.get('patw')), final: parseFloat(QS.get('final')), gp: QS.get('gp') || '' } : null;
   if (EMBED){ const n = document.getElementById('ggpNav'); if (n) n.remove(); }   // no Cmd-[ / Cmd-] (ggp-nav.js needs #ggpNav); swipe is off via data-ggp-noswipe
   // X-Plane catalog, exclusion types and vegetation presets load before the language core, so their Spanish goes in here
@@ -3200,7 +3202,7 @@ ${visNearHtml(e)}
     if (!in3d){ if (window.View3D) window.View3D.close(); if (map) setTimeout(() => map.invalidateSize(), 30); return; }
     if (!window.View3D){
       try { await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'pfd.js?v=1.2'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });   // v1.46: shared PFD for the Pilot view
-        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.89'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
+        await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'view3d.js?v=1.93'; s.onload = ok; s.onerror = () => bad(new Error('view3d.js')); document.head.appendChild(s); }); }
       catch(e){ $('map3d').innerHTML = tx('<div class="v3-load">The 3-D view didn\'t load. Check the connection and try again.</div>', '<div class="v3-load">La vista 3-D no cargó. Revisa la conexión e intenta de nuevo.</div>'); return; }
     }
     const d = data3d(); key3d = k3d(d);

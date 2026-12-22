@@ -99,7 +99,8 @@ async function notify(s, host, test){
 
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: cors, body: '' };
-  const q = event.queryStringParameters || {}, host = (event.headers || {}).host || '';
+  const q = event.queryStringParameters || {}, host0 = (event.headers || {}).host || '',
+    host = host0 === 'geezer-geek-pilot-control-panel.netlify.app' ? 'airfield-kml-builder.netlify.app' : host0;   // v1.92: passed through by the Control Panel (full screen); emails link to this app's own address
   const store = /^deploy-preview-|--/.test(host) ? 'fixes-test' : 'fixes';
   const keyOk = () => !!process.env.FIX_REVIEW_KEY && q.key === process.env.FIX_REVIEW_KEY;
   try {

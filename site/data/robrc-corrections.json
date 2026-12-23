@@ -2,10 +2,10 @@
  "about": "Roberto Carlos Arce Félix's corrections to AFAC's aerodrome list (airports.robrc.net), used with his permission (17-Dec-2026). Found by comparing his airports.json with AFAC's own file; applied by netlify/functions/afac.js only while AFAC still lists the 'before' values. GeezerGeek Pilot's own reviewed runway ends (corrections.json and approved fixes) take precedence. Not for navigation.",
  "source": "https://airports.robrc.net/data/airports.json",
  "credit": "airports.robrc.net (Roberto Carlos Arce Félix)",
- "read": "2026-12-17",
- "robrc_generated": "2026-11-25T01:52:38Z",
+ "read": "2026-12-23",
+ "robrc_generated": "2026-12-23T17:22:15Z",
  "afac_edition": "16-Dec-2026",
- "count": 15,
+ "count": 19,
  "entries": {
   "SP 020": {
    "des": "PGU",
@@ -19,6 +19,22 @@
    "after": {
     "des": "PGU"
    }
+  },
+  "SP 144": {
+   "des": "EPM",
+   "name": "EL PALMAR",
+   "kinds": [
+    "position"
+   ],
+   "before": {
+    "lat": 28.012875,
+    "lon": -102.178717
+   },
+   "after": {
+    "lat": 28.00804,
+    "lon": -102.177594
+   },
+   "dist_m": 549
   },
   "SP 244": {
    "des": "UJI",
@@ -44,10 +60,10 @@
     "lon": -113.173381
    },
    "after": {
-    "lat": 26.851259,
-    "lon": -113.140211
+    "lat": 26.85146,
+    "lon": -113.139996
    },
-   "dist_m": 5541
+   "dist_m": 5572
   },
   "SP 467": {
    "des": "MUT",
@@ -106,6 +122,22 @@
    "after": {
     "des": "LRB"
    }
+  },
+  "SP 786": {
+   "des": "LGY",
+   "name": "LA GUACAMAYA",
+   "kinds": [
+    "position"
+   ],
+   "before": {
+    "lat": 29.724722,
+    "lon": -110.907611
+   },
+   "after": {
+    "lat": 29.724494,
+    "lon": -110.903839
+   },
+   "dist_m": 365
   },
   "SP 847": {
    "des": "TRR",
@@ -194,6 +226,22 @@
    },
    "dist_m": 612728
   },
+  "SP 2027": {
+   "des": "SRV",
+   "name": "SANTA ROSA DE VIZCAINO",
+   "kinds": [
+    "position"
+   ],
+   "before": {
+    "lat": 27.626389,
+    "lon": -113.344
+   },
+   "after": {
+    "lat": 27.626424,
+    "lon": -113.342643
+   },
+   "dist_m": 134
+  },
   "SP 2062": {
    "des": "PDA",
    "name": "EL PASO DEL AGUILA",
@@ -209,6 +257,22 @@
     "lon": -92.2728
    },
    "dist_m": 65314
+  },
+  "SP 2080": {
+   "des": "SRN",
+   "name": "SAN RAMON",
+   "kinds": [
+    "position"
+   ],
+   "before": {
+    "lat": 24.483992,
+    "lon": -107.182256
+   },
+   "after": {
+    "lat": 24.484766,
+    "lon": -107.171299
+   },
+   "dist_m": 1112
   },
   "SP 2140": {
    "des": "EKA",

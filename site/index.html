@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Mexican Airstrips v1.95 (28-Dec-2026, via Netlify preview, Wayne): AFAC edition changes — the weekly airstrip-checks Action compares AFAC's list with the last edition (tools/afac/compare_editions.py; editions kept in tools/afac/editions/) and the site emails what changed, once (netlify/functions/afac-news.js, AFAC_NOTIFY_TO): service type, permit, runway data, airstrips added or removed. The fallback edition in afac.js follows the newest one seen (site/data/afac-latest.json; it was stuck at 29-Jul-2026). Roberto Carlos's corrections are now found against the AFAC edition his file is built from: AFAC's own December updates to SMA, CPQ and SP 847 (El Terrero) had been taken for his corrections and overridden. Also: picking OurAirports' copy of an AFAC airstrip (CPQ, MX-1366) opens AFAC's record. -->
 <!-- Mexican Airstrips v1.94 (22-Dec-2026, Wayne; from Fly the Approach v0.41–v0.44, view3d.js v1.93): the 3-D view no longer starts over as data arrives while it loads (flutter on iPhone) and recovers when the phone runs short of graphics memory (Try again); the three speeds are 90 / 120 / 140 kt, approach categories A / B / C; Straight-in picks the longest final that passes the terrain checks; the camera note is under How it flies, so the panel fits a phone. -->
 <!-- Mexican Airstrips v1.93 (21-Dec-2026, Wayne): view3d.js v1.89: while flying, terrain and obstacle warnings show only for the runway being flown (PCH's RWY 13 warning showed on the way in to RWY 31). -->
 <!-- Mexican Airstrips v1.92 (21-Dec-2026, Wayne; tested on his iPhone from Control Panel Deploy Preview #14): also runs full screen under the Control Panel's own address (/mexican-airstrips/, passed through by its netlify.toml) for people who open the Control Panel from a Home Screen icon, so iOS shows no browser bars. Data functions are called by relative path so they work at both addresses; packs, KML links and shared links always use this app's own address; ggp-fullscreen.js (Control Panel) sends saved files to the share sheet and keeps expanded maps clear of the clock and home bar. Nothing changes in a browser tab. -->
@@ -896,7 +897,7 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
   </div>
   <div class="title-row">
     <h1 data-es="Pistas mexicanas para tu EFB y simulador">Mexican Airstrips for your EFB and Sim</h1>
-    <span class="ver mono">v1.94</span>
+    <span class="ver mono">v1.95</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> busca un aeródromo mexicano en la lista oficial de la AFAC, revisa que no sea ya un aeropuerto OACI, dibuja su pista, plataforma y calles de rodaje con datos de la AFAC y OpenStreetMap, y mándalo a ForeFlight (capa de mapa más un waypoint de usuario que puedes poner en una ruta) o a Garmin Pilot (capa de mapa)."><span class="purpose-label">Purpose:</span> Find a Mexican airfield in AFAC's official list, check that it isn't already an ICAO airport, and draw its runway, ramp and taxiways from AFAC and OpenStreetMap data, and send it to ForeFlight (map layer plus a user waypoint you can put in a route) or Garmin Pilot (map layer).</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight o Garmin Pilot."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight or Garmin Pilot.</p>
@@ -1708,7 +1709,17 @@ html.embed .map3d{ height:calc(100vh - 118px); min-height:260px; }
     }
     pickIcao(d, linked);
   }
+  // v1.95 (28-Dec-2026, Wayne: CPQ opened OurAirports' Copalquin, with no runway, not AFAC's record): OurAirports' copy of
+  // an AFAC airstrip (Mexican, no ICAO code, its local code = an AFAC designator, within 25 km) opens AFAC's record,
+  // whichever row was picked, a remembered one included. The distance keeps a designator AFAC has reassigned (TRR) apart.
+  function afacTwin(a){
+    if (!DATA || a.country !== 'MX' || a.icao || !a.local || a.lat == null) return null;
+    const des = a.local.toUpperCase();
+    return DATA.records.find(r => desKey(r) === des && r.lat != null && dist([a.lat, a.lon], [r.lat, r.lon]) < 25000) || null;
+  }
   function pickIcao(d, linked){
+    const twin = afacTwin(d.airport);
+    if (twin){ $('q').value = twin.des; $('q').dataset.cur = desKey(twin); pick(twin, linked); return; }
     const a = d.airport, F = 0.3048;
     icaoSeq++;
     if (!linked) try { localStorage.setItem(LAST_KEY, JSON.stringify({ icao: a.ident })); } catch(e){}

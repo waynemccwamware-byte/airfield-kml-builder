@@ -1,0 +1,344 @@
+{
+ "id": "2026-12-16-63d4d8df53",
+ "from": "28-Sep-2026",
+ "to": "16-Dec-2026",
+ "made": "2026-12-28",
+ "airstrips": 33,
+ "subject": "AFAC list 16-Dec-2026: 33 airstrips changed",
+ "text": "AFAC's aerodrome list changed: 28-Sep-2026 -> 16-Dec-2026 edition.\n\nThe 28-Sep-2026 side of this first report was rebuilt from airports.robrc.net's copy of that edition, with Roberto Carlos's known corrections taken out, so an odd line may be his and not AFAC's.\n\nThird-party service added (was private use only) (10)\n- GRN AEROPUERTO REGIONAL DE GUERRERO NEGRO, Baja California (permit SP 001)\n- LCS LAS CRUCES, Baja California Sur (permit SP 074)\n- EPM EL PALMAR, Coahuila (permit SP 144)\n- RCX RANCHO SAN CRISTOBAL, Baja California Sur (permit SP 258)\n- VAE VISTA ALEGRE, Tamaulipas (permit SP 380)\n- BAI BACIS, Durango (permit SP 1028)\n- RGZ RINCON DE LOS GARZA, Coahuila (permit SP 1063)\n- SPA HUIZOPA DE DOLORES, Chihuahua (permit SP 1085)\n- DDD GANADERIA 21 DE ENERO, Tamaulipas (permit SP 1628)\n- SBY SCORPION BAY, Baja California Sur (permit SP 2058)\n\nThird-party service removed (now private use only) (1)\n- SQA SAN PEDRO DE LA CUEVA, Sonora (permit SP 947)\n\nPermit status or dates (14)\n- SMA SAN MIGUEL DE ALLENDE, Guanajuato (permit SP 526): not operating, permit not valid -> in process, permit not valid\n- LAR PENINSULA DE LOS SUEÑOS (Renuncia del titular), Baja California Sur (permit SP 530): current, permit valid -> not operating (holder gave up the permit), permit not valid\n- SIG SAN IGNACIO, Sinaloa (permit SP 699): in process, permit not valid -> not operating, permit not valid; expires 28-Apr-2026 -> 28-Apr-2025\n- RFB LOS AJOS (Fallecimiento del titular), Coahuila (permit SP 713): current, permit valid -> in process, permit not valid\n- TZA TAMAZULA, Durango (permit SP 784): in process, permit not valid -> current, permit valid; issued 30-Jun-2025 -> 13-Aug-2025; expires 30-Dec-2025 -> 30-Apr-2039\n- CPQ COPALQUIN, Durango (permit SP 927): not operating, permit not valid -> in process, permit not valid\n- PGL EL PEDREGAL, Baja California (permit SP 1159): in process, permit not valid -> current, permit valid; issued 26-Oct-2021 -> 09-Jun-2022; expires 26-Apr-2022 -> 09-Jun-2037\n- XIO LOMA COLORADA, Sinaloa (permit SP 1262): in process, permit not valid -> current, permit valid; issued 31-Jul-2025 -> 13-Mar-2026; expires 31-Jan-2026 -> 13-Mar-2041\n- ESL EL SAUZAL, Chihuahua (permit SP 1382): current, permit valid -> in process, permit not valid\n- MUZ MUZQUIZ, Coahuila (permit SP 1392): third-party permit in process, permit not valid -> third-party permit in process, permit valid; issued 19-Sep-2025 -> 20-Sep-2026; expires 19-Mar-2026 -> 20-Mar-2027\n- CHS CHINIPAS, Chihuahua (permit SP 1501): in process, permit not valid -> current, permit valid; issued no authorization -> 01-Aug-2023; expires no authorization -> 01-Aug-2038\n- CUC CONSTITUCIONALISTA, Coahuila (permit SP 1633): issued 15-Apr-2026 -> 20-Sep-2026; expires 15-Oct-2026 -> 20-Mar-2027\n- FSA ALBATROS (antes FRANCISCO SARABIA), Durango (permit SP 1762): in process, permit not valid -> current, permit valid; issued no authorization -> 05-Jun-2026; expires no authorization -> 28-Jan-2041\n- TRQ TERREROS, Durango (permit SP 2075): in process, permit not valid -> current, permit valid; issued 24-Feb-2025 -> 13-Aug-2025; expires 24-Aug-2025 -> 30-04-20239\n\nRunway, elevation or position (3)\n- SMW RANCHO SANTA MONICA (renuencia del titular), Chihuahua (permit SP 179): surface dirt -> asphalt\n- SMA SAN MIGUEL DE ALLENDE, Guanajuato (permit SP 526): length 1,563.06 m (5,128 ft) -> 1,520 m (4,987 ft); width 49 m (161 ft) -> 19.65 m (64 ft); elevation 2,040 m (6,693 ft) -> 2,042 m (6,699 ft); surface dirt -> asphalt\n- CPQ COPALQUIN, Durango (permit SP 927): runway not given -> 02/20; length 360 m (1,181 ft) -> 315 m (1,033 ft); width 16 m (52 ft) -> 8 m (26 ft); elevation 1,157 m (3,796 ft) -> 1,166 m (3,825 ft)\n\nDesignator or name (1)\n- (no designator) EL TERRERO, Sonora (permit SP 847): designator TRR -> none\n\nNew on the list (6)\n- LPE LA PESCA BASE AERONAVAL, NOTAM: Cerrada a la operación Civil, Tamaulipas (permit SP 718): private use; military, permit not valid\n- TUY TULUM BASE AERONAVAL, NOTAM: Cerrada a la operación Civil, Quintana Roo (permit SP 894): private use; military, permit not valid\n- GMY GUACAMAYAS, Chiapas (permit SP 2208): private use; in process, permit not valid\n- CHD CAÑON 1, Coahuila (permit SP 2210): private use; in process, permit not valid\n- SBD SAN BERNARDO, Durango (permit SP 2212): private and third-party use; in process, permit not valid\n- TRR TERRAIRE, Sinaloa (permit SP 2214): private and third-party use; in process, permit not valid\n\nThird-party service means the permit holder may serve others by agreement; it does not make the airstrip open to the public.\n\nMexican Airstrips: https://airfield-kml-builder.netlify.app/\nValues are AFAC's as published, before any corrections. Heliports are not included.\n\n--\nMexican Airstrips (GeezerGeek Pilot). Not for navigation.",
+ "changes": {
+  "third_added": [
+   {
+    "file": "SP 001",
+    "des": "GRN",
+    "name": "AEROPUERTO REGIONAL DE GUERRERO NEGRO",
+    "state": "BAJA CALIFORNIA",
+    "what": []
+   },
+   {
+    "file": "SP 074",
+    "des": "LCS",
+    "name": "LAS CRUCES",
+    "state": "BAJA CALIFORNIA SUR",
+    "what": []
+   },
+   {
+    "file": "SP 144",
+    "des": "EPM",
+    "name": "EL PALMAR",
+    "state": "COAHUILA",
+    "what": []
+   },
+   {
+    "file": "SP 258",
+    "des": "RCX",
+    "name": "RANCHO SAN CRISTOBAL",
+    "state": "BAJA CALIFORNIA SUR",
+    "what": []
+   },
+   {
+    "file": "SP 380",
+    "des": "VAE",
+    "name": "VISTA ALEGRE",
+    "state": "TAMAULIPAS",
+    "what": []
+   },
+   {
+    "file": "SP 1028",
+    "des": "BAI",
+    "name": "BACIS",
+    "state": "DURANGO",
+    "what": []
+   },
+   {
+    "file": "SP 1063",
+    "des": "RGZ",
+    "name": "RINCON DE LOS GARZA",
+    "state": "COAHUILA",
+    "what": []
+   },
+   {
+    "file": "SP 1085",
+    "des": "SPA",
+    "name": "HUIZOPA DE DOLORES",
+    "state": "CHIHUAHUA",
+    "what": []
+   },
+   {
+    "file": "SP 1628",
+    "des": "DDD",
+    "name": "GANADERIA 21 DE ENERO",
+    "state": "TAMAULIPAS",
+    "what": []
+   },
+   {
+    "file": "SP 2058",
+    "des": "SBY",
+    "name": "SCORPION BAY",
+    "state": "BAJA CALIFORNIA SUR",
+    "what": []
+   }
+  ],
+  "third_removed": [
+   {
+    "file": "SP 947",
+    "des": "SQA",
+    "name": "SAN PEDRO DE LA CUEVA",
+    "state": "SONORA",
+    "what": []
+   }
+  ],
+  "permit": [
+   {
+    "file": "SP 526",
+    "des": "SMA",
+    "name": "SAN MIGUEL DE ALLENDE",
+    "state": "GUANAJUATO",
+    "what": [
+     "not operating, permit not valid -> in process, permit not valid"
+    ]
+   },
+   {
+    "file": "SP 530",
+    "des": "LAR",
+    "name": "PENINSULA DE LOS SUEÑOS (Renuncia del titular)",
+    "state": "BAJA CALIFORNIA SUR",
+    "what": [
+     "current, permit valid -> not operating (holder gave up the permit), permit not valid"
+    ]
+   },
+   {
+    "file": "SP 699",
+    "des": "SIG",
+    "name": "SAN IGNACIO",
+    "state": "SINALOA",
+    "what": [
+     "in process, permit not valid -> not operating, permit not valid",
+     "expires 28-Apr-2026 -> 28-Apr-2025"
+    ]
+   },
+   {
+    "file": "SP 713",
+    "des": "RFB",
+    "name": "LOS AJOS (Fallecimiento del titular)",
+    "state": "COAHUILA",
+    "what": [
+     "current, permit valid -> in process, permit not valid"
+    ]
+   },
+   {
+    "file": "SP 784",
+    "des": "TZA",
+    "name": "TAMAZULA",
+    "state": "DURANGO",
+    "what": [
+     "in process, permit not valid -> current, permit valid",
+     "issued 30-Jun-2025 -> 13-Aug-2025",
+     "expires 30-Dec-2025 -> 30-Apr-2039"
+    ]
+   },
+   {
+    "file": "SP 927",
+    "des": "CPQ",
+    "name": "COPALQUIN",
+    "state": "DURANGO",
+    "what": [
+     "not operating, permit not valid -> in process, permit not valid"
+    ]
+   },
+   {
+    "file": "SP 1159",
+    "des": "PGL",
+    "name": "EL PEDREGAL",
+    "state": "BAJA CALIFORNIA",
+    "what": [
+     "in process, permit not valid -> current, permit valid",
+     "issued 26-Oct-2021 -> 09-Jun-2022",
+     "expires 26-Apr-2022 -> 09-Jun-2037"
+    ]
+   },
+   {
+    "file": "SP 1262",
+    "des": "XIO",
+    "name": "LOMA COLORADA",
+    "state": "SINALOA",
+    "what": [
+     "in process, permit not valid -> current, permit valid",
+     "issued 31-Jul-2025 -> 13-Mar-2026",
+     "expires 31-Jan-2026 -> 13-Mar-2041"
+    ]
+   },
+   {
+    "file": "SP 1382",
+    "des": "ESL",
+    "name": "EL SAUZAL",
+    "state": "CHIHUAHUA",
+    "what": [
+     "current, permit valid -> in process, permit not valid"
+    ]
+   },
+   {
+    "file": "SP 1392",
+    "des": "MUZ",
+    "name": "MUZQUIZ",
+    "state": "COAHUILA",
+    "what": [
+     "third-party permit in process, permit not valid -> third-party permit in process, permit valid",
+     "issued 19-Sep-2025 -> 20-Sep-2026",
+     "expires 19-Mar-2026 -> 20-Mar-2027"
+    ]
+   },
+   {
+    "file": "SP 1501",
+    "des": "CHS",
+    "name": "CHINIPAS",
+    "state": "CHIHUAHUA",
+    "what": [
+     "in process, permit not valid -> current, permit valid",
+     "issued no authorization -> 01-Aug-2023",
+     "expires no authorization -> 01-Aug-2038"
+    ]
+   },
+   {
+    "file": "SP 1633",
+    "des": "CUC",
+    "name": "CONSTITUCIONALISTA",
+    "state": "COAHUILA",
+    "what": [
+     "issued 15-Apr-2026 -> 20-Sep-2026",
+     "expires 15-Oct-2026 -> 20-Mar-2027"
+    ]
+   },
+   {
+    "file": "SP 1762",
+    "des": "FSA",
+    "name": "ALBATROS (antes FRANCISCO SARABIA)",
+    "state": "DURANGO",
+    "what": [
+     "in process, permit not valid -> current, permit valid",
+     "issued no authorization -> 05-Jun-2026",
+     "expires no authorization -> 28-Jan-2041"
+    ]
+   },
+   {
+    "file": "SP 2075",
+    "des": "TRQ",
+    "name": "TERREROS",
+    "state": "DURANGO",
+    "what": [
+     "in process, permit not valid -> current, permit valid",
+     "issued 24-Feb-2025 -> 13-Aug-2025",
+     "expires 24-Aug-2025 -> 30-04-20239"
+    ]
+   }
+  ],
+  "runway": [
+   {
+    "file": "SP 179",
+    "des": "SMW",
+    "name": "RANCHO SANTA MONICA (renuencia del titular)",
+    "state": "CHIHUAHUA",
+    "what": [
+     "surface dirt -> asphalt"
+    ]
+   },
+   {
+    "file": "SP 526",
+    "des": "SMA",
+    "name": "SAN MIGUEL DE ALLENDE",
+    "state": "GUANAJUATO",
+    "what": [
+     "length 1,563.06 m (5,128 ft) -> 1,520 m (4,987 ft)",
+     "width 49 m (161 ft) -> 19.65 m (64 ft)",
+     "elevation 2,040 m (6,693 ft) -> 2,042 m (6,699 ft)",
+     "surface dirt -> asphalt"
+    ]
+   },
+   {
+    "file": "SP 927",
+    "des": "CPQ",
+    "name": "COPALQUIN",
+    "state": "DURANGO",
+    "what": [
+     "runway not given -> 02/20",
+     "length 360 m (1,181 ft) -> 315 m (1,033 ft)",
+     "width 16 m (52 ft) -> 8 m (26 ft)",
+     "elevation 1,157 m (3,796 ft) -> 1,166 m (3,825 ft)"
+    ]
+   }
+  ],
+  "identity": [
+   {
+    "file": "SP 847",
+    "des": "",
+    "name": "EL TERRERO",
+    "state": "SONORA",
+    "what": [
+     "designator TRR -> none"
+    ]
+   }
+  ],
+  "added": [
+   {
+    "file": "SP 718",
+    "des": "LPE",
+    "name": "LA PESCA BASE AERONAVAL, NOTAM: Cerrada a la operación Civil",
+    "state": "TAMAULIPAS",
+    "what": [
+     "private use",
+     "military, permit not valid"
+    ]
+   },
+   {
+    "file": "SP 894",
+    "des": "TUY",
+    "name": "TULUM BASE AERONAVAL, NOTAM: Cerrada a la operación Civil",
+    "state": "QUINTANA ROO",
+    "what": [
+     "private use",
+     "military, permit not valid"
+    ]
+   },
+   {
+    "file": "SP 2208",
+    "des": "GMY",
+    "name": "GUACAMAYAS",
+    "state": "CHIAPAS",
+    "what": [
+     "private use",
+     "in process, permit not valid"
+    ]
+   },
+   {
+    "file": "SP 2210",
+    "des": "CHD",
+    "name": "CAÑON 1",
+    "state": "COAHUILA",
+    "what": [
+     "private use",
+     "in process, permit not valid"
+    ]
+   },
+   {
+    "file": "SP 2212",
+    "des": "SBD",
+    "name": "SAN BERNARDO",
+    "state": "DURANGO",
+    "what": [
+     "private and third-party use",
+     "in process, permit not valid"
+    ]
+   },
+   {
+    "file": "SP 2214",
+    "des": "TRR",
+    "name": "TERRAIRE",
+    "state": "SINALOA",
+    "what": [
+     "private and third-party use",
+     "in process, permit not valid"
+    ]
+   }
+  ]
+ }
+}

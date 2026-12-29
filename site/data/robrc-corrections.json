@@ -2,10 +2,11 @@
  "about": "Roberto Carlos Arce Félix's corrections to AFAC's aerodrome list (airports.robrc.net), used with his permission (17-Dec-2026). Found by comparing his airports.json with AFAC's own file; applied by netlify/functions/afac.js only while AFAC still lists the 'before' values. GeezerGeek Pilot's own reviewed runway ends (corrections.json and approved fixes) take precedence. Not for navigation.",
  "source": "https://airports.robrc.net/data/airports.json",
  "credit": "airports.robrc.net (Roberto Carlos Arce Félix)",
- "read": "2026-12-23",
+ "read": "2026-12-28",
  "robrc_generated": "2026-12-23T17:22:15Z",
+ "robrc_edition": "2026-09-28",
  "afac_edition": "16-Dec-2026",
- "count": 19,
+ "count": 16,
  "entries": {
   "SP 020": {
    "des": "PGU",
@@ -94,22 +95,6 @@
     "des": "MFP"
    }
   },
-  "SP 526": {
-   "des": "SMA",
-   "name": "SAN MIGUEL DE ALLENDE",
-   "kinds": [
-    "elevation",
-    "length"
-   ],
-   "before": {
-    "elev_m": 2042,
-    "len_m": 1520
-   },
-   "after": {
-    "elev_m": 2040.0,
-    "len_m": 1563
-   }
-  },
   "SP 693": {
    "des": "LRB",
    "name": "AERÓDROMO VALLE DE ALLENDE (antes C.P.A JESUS ERNESTO LOZANO JIMENEZ)",
@@ -138,35 +123,6 @@
     "lon": -110.903839
    },
    "dist_m": 365
-  },
-  "SP 847": {
-   "des": "TRR",
-   "name": "EL TERRERO",
-   "kinds": [
-    "designator"
-   ],
-   "before": {
-    "des": ""
-   },
-   "after": {
-    "des": "TRR"
-   }
-  },
-  "SP 927": {
-   "des": "CPQ",
-   "name": "COPALQUIN",
-   "kinds": [
-    "elevation",
-    "length"
-   ],
-   "before": {
-    "elev_m": 1166,
-    "len_m": 315
-   },
-   "after": {
-    "elev_m": 1157.0,
-    "len_m": 360
-   }
   },
   "SP 1293": {
    "des": "LOL",

@@ -7,7 +7,9 @@ taxiways for ForeFlight (User Map Layers). Not for navigation.
 
 - `site/index.html` — the app (one page; Leaflet 1.9.4 from jsDelivr for the preview map).
 - `netlify/functions/afac.js` — reads AFAC's "Aeródromos y helipuertos" XLSX from gob.mx and returns JSON.
-  No npm packages. When AFAC posts a new edition, update `AFAC_URL` (or set `AFAC_XLSX_URL` in Netlify).
+  No npm packages. New editions are picked up from AFAC's page; the fallback is `site/data/afac-latest.json`.
+- `tools/afac/compare_editions.py` + `netlify/functions/afac-news.js` — weekly report of what changed in AFAC's list, emailed once.
+  Recipients: `AFAC_NOTIFY_TO` in Netlify (comma-separated; default Wayne).
 - Shapes: OpenStreetMap via the Overpass API (© OpenStreetMap contributors, ODbL).
 - Footer blocks are written by the shared master in the Control Panel repo (`tools/ggp-footer`).
 

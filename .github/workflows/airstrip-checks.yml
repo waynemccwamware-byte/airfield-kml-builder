@@ -4,6 +4,8 @@
 # read once a week with his permission, 17-Dec-2026), OurAirports airports.csv, OpenStreetMap runways from Geofabrik's
 # Mexico extract (filtered with osmium), AWS Terrain Tiles, WMM-2025 (site/vendor/wmm.js via node).
 # A push of this file or the builder on any branch runs it once on that branch, so a preview gets fresh data.
+# 28-Dec-2026 (Wayne): also compares AFAC's list with the last edition (tools/afac/compare_editions.py) and, when something
+# changed, has the live site email the report once (netlify/functions/afac-news.js; no secret needed here).
 name: Airstrip checks (weekly)
 on:
   schedule:
@@ -13,6 +15,7 @@ on:
     paths:
       - 'tools/checks/**'
       - 'tools/robrc/**'
+      - 'tools/afac/*.py'
       - '.github/workflows/airstrip-checks.yml'
 permissions:
   contents: write
@@ -37,6 +40,12 @@ jobs:
           osmium tags-filter mx.pbf wa/aeroway=runway -o rw.pbf
           osmium export rw.pbf -f geojsonseq -o rw.geojsonseq
           echo "runway features: $(wc -l < rw.geojsonseq)"
+      - name: AFAC edition changes (before the corrections, which use the saved editions)
+        id: afac
+        continue-on-error: true   # AFAC's page down: the other checks still run; the last step marks the run failed
+        run: >
+          python3 tools/afac/compare_editions.py
+          --afac "https://airfield-kml-builder.netlify.app/.netlify/functions/afac?raw=1"
       - name: Roberto Carlos's corrections (airports.robrc.net, one read a week, with his permission)
         continue-on-error: true   # his site down: keep last week's file
         run: >
@@ -55,9 +64,24 @@ jobs:
           --out site/data/mx-airstrip-checks.json
       - name: Commit if changed
         run: |
-          if git diff --quiet -- site/data/mx-airstrip-checks.json site/data/robrc-corrections.json; then echo "No change"; exit 0; fi
+          git add -A site/data/mx-airstrip-checks.json site/data/robrc-corrections.json site/data/afac-latest.json site/data/afac-changes.json tools/afac/editions
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
           git config user.name "airstrip-checks bot"
           git config user.email "actions@users.noreply.github.com"
-          git add site/data/mx-airstrip-checks.json site/data/robrc-corrections.json
           git commit -m "Airstrip checks: weekly refresh ($(date -u +%d-%b-%Y))"
           git push
+      - name: Email the AFAC report (once per report, sent by the live site after it deploys)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          [ -f site/data/afac-changes.json ] || exit 0
+          id=$(python3 -c "import json; print(json.load(open('site/data/afac-changes.json'))['id'])")
+          for i in $(seq 1 20); do
+            code=$(curl -sS -m 60 -o out.txt -w '%{http_code}' -X POST "https://airfield-kml-builder.netlify.app/.netlify/functions/afac-news?id=$id" || true)
+            echo "$code $(head -c 300 out.txt)"
+            [ "$code" = 200 ] && exit 0
+            sleep 30
+          done
+          exit 1
+      - name: Mark the run failed if AFAC's list couldn't be compared
+        if: steps.afac.outcome == 'failure'
+        run: exit 1
